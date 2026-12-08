@@ -57,7 +57,7 @@ function onSpeech(event: SpeechEvent) {
     useVoice.setState((state) => ({ dictation: next, levels: pushLevel(state.levels, next.level) }));
     return;
   }
-  const next = update((dictation) => (event.type === "text" ? heard(dictation, event.session, event.text, event.isFinal) : failed(dictation, event.session, event.problem)));
+  const next = update((dictation) => (event.type === "text" ? heard(dictation, event.session, event.text, event.isFinal) : failed(dictation, event.session, event.problem === "interrupted" ? null : event.problem)));
   if (next.phase === "listening") listenForSilence(next);
   else release();
 }

@@ -1,4 +1,4 @@
-import { actionSheet, ContextMenuView, nativeMenusAvailable, settingsUI, type MenuItem as NativeMenuItem } from "@ardia/phone-native";
+import { actionSheet, ContextMenuView, nativeMenusAvailable, settingsUI, type ContextMenuHandle, type MenuItem as NativeMenuItem } from "@ardia/phone-native";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { findNodeHandle, Platform, View, type GestureResponderEvent, type StyleProp, type ViewInstance, type ViewStyle } from "react-native";
 import type { MenuAlign, Point } from "../../lib/menuPlace";
@@ -17,7 +17,7 @@ export type MenuOpener = MutableRefObject<(() => void) | null>;
 type Props = {
   opener?: MenuOpener;
   items: MenuItem[];
-  trigger?: "tap" | "longPress";
+  trigger?: "tap" | "longPress" | "release";
   fixedOrder?: boolean;
   onOpen?: () => void;
   onClose?: () => void;
@@ -85,18 +85,26 @@ export function MenuTrigger(props: Props) {
   return nativeMenus() && !props.drawn ? <NativeTrigger {...props} /> : <DrawnTrigger {...props} />;
 }
 
-function NativeTrigger({ items, trigger = "longPress", fixedOrder, onOpen, onClose, disabled, privately = false, previewRadius, dark, style, testID, children }: Props) {
+function NativeTrigger({ opener, items, trigger = "longPress", fixedOrder, onOpen, onClose, disabled, privately = false, previewRadius, dark, style, testID, children }: Props) {
   const theme = useTheme();
   const menu = nativeMenu(items);
   const actions = useRef(menu.actions);
   actions.current = menu.actions;
   const select = useCallback((id: string) => actions.current.get(id)?.(), []);
+  const handle = useRef<ContextMenuHandle>(null);
+  useLayoutEffect(() => {
+    if (!opener) return;
+    opener.current = () => void handle.current?.show();
+    return () => {
+      opener.current = null;
+    };
+  }, [opener]);
   const opened = useCallback(() => {
     nativeMenuOpened(privately);
     onOpen?.();
   }, [onOpen, privately]);
   return (
-    <ContextMenuView testID={testID} style={style} collapsable={false} items={disabled ? [] : menu.items} trigger={trigger} fixedOrder={fixedOrder} onSelect={select} onOpen={opened} onClose={onClose} previewRadius={previewRadius} appearance={{ dark: dark ?? theme.dark }}>
+    <ContextMenuView ref={handle} testID={testID} style={style} collapsable={false} items={disabled ? [] : menu.items} trigger={trigger} fixedOrder={fixedOrder} onSelect={select} onOpen={opened} onClose={onClose} previewRadius={previewRadius} appearance={{ dark: dark ?? theme.dark }}>
       {children({})}
     </ContextMenuView>
   );

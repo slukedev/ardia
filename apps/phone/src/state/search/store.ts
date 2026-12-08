@@ -41,6 +41,7 @@ type SearchState = {
   from: SearchFrom;
   editsPage: boolean;
   coversTone: boolean;
+  voice: boolean;
 };
 
 export const useSearch = create<SearchState>()(() => ({
@@ -59,6 +60,7 @@ export const useSearch = create<SearchState>()(() => ({
   from: "address",
   editsPage: false,
   coversTone: false,
+  voice: false,
 }));
 
 const suggester = createRemoteSuggester(remoteSuggestions);
@@ -252,6 +254,12 @@ export function whenSearchLeads(hook: ((from: SearchFrom) => void) | null) {
   leadsWith = hook;
 }
 
+let listensNext = false;
+
+export function listenInNextSearch() {
+  listensNext = true;
+}
+
 export function presentSearch(origin: SearchOrigin, text = "", incognitoOnCancel: boolean | null = null, page: SuggestContext | null = null, arrival: TrayArrival = "rises", from: SearchFrom = "address") {
   if (arrival !== "atRest" && !useSearch.getState().open) leadsWith?.(from);
   markSearchPressed(Date.now(), useTabs.getState().incognito);
@@ -260,6 +268,8 @@ export function presentSearch(origin: SearchOrigin, text = "", incognitoOnCancel
   context = page ?? { currentUrl: null, currentTabId: null };
   paste = null;
   const editsPage = page?.currentUrl != null;
+  const voice = listensNext;
+  listensNext = false;
   const adopted = useSearch.getState().open ? null : (presentsWith?.({ text, origin, incognito: useTabs.getState().incognito, editsPage, prepared: preparedIdleKey() }) ?? null);
   const shownText = text === "" && adopted ? adopted : text;
   if (!shownText.trim() && !idleCache.hasScope() && !useTabs.getState().incognito) countUsage("search_opens_cold");
@@ -278,6 +288,7 @@ export function presentSearch(origin: SearchOrigin, text = "", incognitoOnCancel
     arrival,
     from,
     editsPage,
+    voice,
   }));
   markSearchPhase("open");
   if (shownText !== text) typeSearch(shownText);

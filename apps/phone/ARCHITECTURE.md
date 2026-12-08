@@ -2325,6 +2325,28 @@ Metal.
   above them, hidden while typing. The list reveals with the stage's `rowsReveal` fade and leaves on a 0.28 s,
   damping 1 spring (a short fade under Reduce Motion). The incognito switch in the field is the SF Symbol `eyes`
   (`eyes.inverse` when on) at the mic's size and colour; `hat.and.glasses` isn't in the iOS 27 symbol set.
+- **Hold + to Speak.** With Settings › Search › Hold + to Speak on (the default) and a speech module present,
+  holding + for 0.35 s (`HOLD_ARM_MS`, a Gesture Handler pan that activates after the long press) opens search from
+  the + with the same morph, in voice mode (`listenInNextSearch`, `SearchState.voice`): the docked capsule shows a
+  level meter and the live transcript instead of the text field, no keyboard comes up, and the list above it shows
+  suggestions for what has been heard so far. Letting go searches what was said, or opens it when it is an address
+  ("apple dot com" goes to apple.com, `voiceTarget`). Sliding more than 72 pt from where the hold armed shows
+  Release to Cancel; letting go there, tapping Cancel, a hold under 0.5 s or nothing heard folds the capsule back
+  into +. A call, Siri, leaving the app or any audio interruption cancels and releases the microphone
+  (`interrupted` from `SpeechModule`, `AppState` in `holdVoice`). The microphone runs only while the finger is down:
+  the first hold asks for access in place (Ardia listens only while you hold +) and then says to hold again, and a
+  refusal shows Voice Search Is Off with a Settings button. With the setting on a tap on + opens the + menu (New Tab
+  first, which grows search out of the + as before, then New Incognito Tab and Reopen Closed Tab), since the hold
+  that used to open it now speaks; with it off, + is unchanged. VoiceOver keeps a Voice Search action on + that
+  opens the full voice search. The state machine is `state/voice/holdToSpeak.ts`; haptics are a press when
+  listening arms, a tick crossing the cancel radius, confirm on a search and a light tap on a fold.
+- **Speech on iPhone** (`SpeechModule.swift`) uses `SpeechAnalyzer` with a `SpeechTranscriber` (volatile and fast
+  results) for the keyboard's language, and falls back to `SFSpeechRecognizer` while that language's model
+  downloads or when the transcriber doesn't support it. The audio session starts off the main thread. In Incognito
+  `start` takes `onDeviceOnly`, which refuses a recognizer that would send audio to a server. Lab builds take
+  `-ArdiaLabFakeTranscript "<words>"` (a stub recognizer that types one word every 0.3 s with a moving level, so
+  the Simulator, which can't run the analyzer, can show every state), `-ArdiaLabSpeechAccess granted|denied|undetermined|unavailable`
+  and `-ArdiaLabSpeechAnswer` for the answer to the access prompt.
 - **Seen on the simulator** (an iPhone 18 Pro simulator on the Mac, iOS 27.0, 60 Hz, 2026-11-24), late frames
   against capture off (`none`), two runs each: a 14 s scroll of Wikipedia's Glass up and down 1,926 points 0.24 and
   0.36 % off, 0.72 and 0.84 % with the lens; a fling (the same page every 0.8 s, up to 9,400 points a second) 0.24

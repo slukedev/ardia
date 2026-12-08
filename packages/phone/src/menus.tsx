@@ -17,13 +17,13 @@ export type MenuItem = {
 
 export type MenuAppearance = LookColors & { dark?: boolean };
 
-export type ContextMenuHandle = { show(pressX?: number, pressY?: number): Promise<void> };
+export type ContextMenuHandle = { show(): Promise<void> };
 
 export type ContextMenuProps = ViewProps & {
   ref?: Ref<ContextMenuHandle>;
   items: MenuItem[];
   onSelect: (id: string) => void;
-  trigger?: "longPress" | "tap";
+  trigger?: "longPress" | "tap" | "release";
   fixedOrder?: boolean;
   onOpen?: () => void;
   onClose?: () => void;

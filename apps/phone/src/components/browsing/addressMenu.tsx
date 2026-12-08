@@ -6,9 +6,9 @@ import { canShareTab, copyTabLink, menuOpenedHaptic, shareTab } from "../../stat
 import { retryPage } from "../../state/page/actions";
 import { useCanReopen } from "../../state/tabs/hooks";
 import type { BrowserTab } from "../../state/tabs/tabModels";
-import { plusMenu } from "../tabs/ChromeButtons";
+import { plusMenu, tappedPlusMenu } from "../tabs/ChromeButtons";
 import { floatingBarLayout, iconRoles, type MenuItem } from "../ui";
-import { MenuTrigger, nativeMenus } from "../ui/MenuTrigger";
+import { MenuTrigger, nativeMenus, type MenuOpener } from "../ui/MenuTrigger";
 
 export type AddressMenuActions = { onPasteAndGo: () => void; onReload: () => void; onMore?: () => void };
 
@@ -75,23 +75,28 @@ export function AddressMenuTrigger({
 
 export function BrowsingPlusMenuTrigger({
   incognito,
+  tapOpens = false,
+  opener,
   style,
   children,
 }: {
   incognito: boolean;
+  tapOpens?: boolean;
+  opener?: MenuOpener;
   style?: StyleProp<ViewStyle>;
   children: (handlers: LongPressMenuHandlers) => ReactElement;
 }) {
   const canReopen = useCanReopen();
-  const items = useMemo(() => plusMenu(incognito, canReopen), [incognito, canReopen]);
+  const items = useMemo(() => (tapOpens ? tappedPlusMenu(incognito, canReopen) : plusMenu(incognito, canReopen)), [tapOpens, incognito, canReopen]);
+  const trigger = tapOpens ? "release" : "longPress";
   if (!nativeMenus())
     return (
-      <MenuTrigger testID="browsingPlusMenu" items={items} trigger="longPress" frost={null} haptic={menuOpenedHaptic} privately={incognito} style={style}>
-        {({ onLongPress }) => children({ onLongPress, screenReaderActions: [] })}
+      <MenuTrigger testID="browsingPlusMenu" opener={opener} items={items} trigger={trigger} frost={null} haptic={menuOpenedHaptic} privately={incognito} style={style}>
+        {({ onLongPress }) => children({ onLongPress: tapOpens ? undefined : onLongPress, screenReaderActions: [] })}
       </MenuTrigger>
     );
   return (
-    <MenuTrigger testID="browsingPlusMenu" items={items} trigger="longPress" frost={null} privately={incognito} previewRadius={floatingBarLayout.control / 2} style={style}>
+    <MenuTrigger testID="browsingPlusMenu" opener={opener} items={items} trigger={trigger} frost={null} privately={incognito} previewRadius={floatingBarLayout.control / 2} style={style}>
       {() => children({ screenReaderActions: [] })}
     </MenuTrigger>
   );

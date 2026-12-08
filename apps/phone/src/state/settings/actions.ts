@@ -74,6 +74,7 @@ export function setSearchEngine(id: string) {
 }
 
 export const setSearchSuggestions = (on: boolean) => setPreference("searchSuggestions", on);
+export const setHoldPlusToSpeak = (on: boolean) => setPreference("holdPlusToSpeak", on);
 export const setAutoOpenKeyboard = (on: boolean) => setPreference("autoOpensKeyboard", on);
 export const setSwipeNavigation = (mode: SwipeNavigationMode) => setPreference("swipeNavigation", mode);
 export const setCollapsesBottomBar = (on: boolean) => setPreference("collapsesBottomBar", on);

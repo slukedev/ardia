@@ -125,7 +125,7 @@ final class ContextMenuView: ExpoView, UIContextMenuInteractionDelegate {
     interaction = nil
     tapButton?.removeFromSuperview()
     tapButton = nil
-    if trigger == "tap" {
+    if trigger == "tap" || trigger == "release" {
       let button = MenuButton(type: .custom)
       button.opened = { [weak self] in self?.onOpen() }
       button.closed = { [weak self] in self?.onClose() }
@@ -134,6 +134,7 @@ final class ContextMenuView: ExpoView, UIContextMenuInteractionDelegate {
       button.autoresizingMask = [.flexibleWidth, .flexibleHeight]
       button.showsMenuAsPrimaryAction = true
       button.isAccessibilityElement = false
+      button.isUserInteractionEnabled = trigger == "tap"
       addSubview(button)
       tapButton = button
     } else {
@@ -143,6 +144,11 @@ final class ContextMenuView: ExpoView, UIContextMenuInteractionDelegate {
     }
     refreshMenu()
     applyStyle()
+  }
+
+  func show() {
+    guard window != nil, !items.isEmpty else { return }
+    tapButton?.performPrimaryAction()
   }
 
   private func applyStyle() {
@@ -241,8 +247,12 @@ public final class MenusModule: Module {
       }
 
       Prop("trigger") { (view: ContextMenuView, value: String?) in
-        view.trigger = value == "tap" ? "tap" : "longPress"
+        view.trigger = value == "tap" || value == "release" ? value! : "longPress"
       }
+
+      AsyncFunction("show") { (view: ContextMenuView) in
+        view.show()
+      }.runOnQueue(.main)
 
       Prop("fixedOrder") { (view: ContextMenuView, value: Bool?) in
         view.fixedOrder = value ?? false

@@ -51,10 +51,19 @@ class SpeechModule : Module() {
             }, Manifest.permission.RECORD_AUDIO)
         }.runOnQueue(Queues.MAIN)
 
-        AsyncFunction("start") { id: Int ->
+        AsyncFunction("accessStatus") { ->
+            when {
+                !SpeechRecorder.isAvailable(context) -> "unavailable"
+                hasMicrophone() -> "granted"
+                else -> "undetermined"
+            }
+        }.runOnQueue(Queues.MAIN)
+
+        AsyncFunction("start") { id: Int, options: Map<String, Any?>? ->
             stopRecording()
             if (!hasMicrophone()) throw CodedException("ERR_NO_MICROPHONE", "Ardia can't use the microphone", null)
             if (!SpeechRecorder.isAvailable(context)) throw CodedException("ERR_NO_RECOGNIZER", "Speech recognition isn't available on this phone", null)
+            if (options?.get("onDeviceOnly") == true && !SpeechRecorder.canRecognizeOnDevice(context)) throw CodedException("ERR_NOT_ON_DEVICE", "Speech recognition on this phone needs a server", null)
             session = id
             recorder = SpeechRecorder.start(
                 context,

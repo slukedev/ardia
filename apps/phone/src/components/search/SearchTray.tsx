@@ -1,7 +1,7 @@
 import { launchArguments, probes } from "../../state/app/launchFlags";
 import { whenIdle } from "../../lib/whenIdle";
 import { closeStageBeforeKeyboard } from "../../lib/stageClose";
-import { createContext, memo, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, memo, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { labLog, labTrace, markShownFrame, traceSlice } from "../../platform/lab";
 import { hardwareKeyboardShown, incognitoEyesAvailable, NativeIncognitoEyes, subscribeHardwareKeyboard, system, type KeyboardWarmUp } from "@ardia/phone-native";
 import { IncognitoEyes } from "../ui/IncognitoEyes";
@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { activateRow, cancelSearch, pageCovered, submitSearch, toggleTrayIncognito } from "../../state/browse/store";
 import { copyLink, menuOpenedHaptic, trayRowActions, trayRowHoldAction, type RowAction } from "../../state/browse/tabMenus";
 import { rowMenuItems, useRowConfirm } from "./rowConfirm";
-import { useSearchEditsPage, useSearchFieldVersion, useSearchFrom, useSearchInitialText, useSearchOpen, useSearchOrigin, useSearchRows, useSearchSession, useSearchText, useSearchToneCoverage } from "../../state/search/hooks";
+import { useSearchEditsPage, useSearchFieldVersion, useSearchFrom, useSearchVoice, useSearchInitialText, useSearchOpen, useSearchOrigin, useSearchRows, useSearchSession, useSearchText, useSearchToneCoverage } from "../../state/search/hooks";
 import { BACKDROP_TAP_SLOP, backdropTapCloses, SEARCH_BACKDROP_ID, SEARCH_FIELD_ID, SEARCH_REVEAL_ID, SEARCH_ROWS_REVEAL_ID, setStageMorphs, stageAnchorIds, stageLeadMaterial, stageExit, stageOpened, stagePresented, stageSettled, useStageBar } from "../../state/search/stageBar";
 import { SystemGlass, systemGlassIsNative } from "../../platform/systemGlass";
 import { SearchStage, SearchStagePanel, searchStageIsNative, type SearchStageHandle, type SearchStageLift } from "../../platform/searchStage";
@@ -30,6 +30,8 @@ import { initialPresence, presenceSettled, presenceShown, presenceTarget } from 
 import { clampedProgress, keyboardIsUp, keyboardProgress, liveLift, TRAY_LIFT, trayArrivalOrigin, trayArrivalPose, trayDragDismisses, trayDragOffset, trayDragReleasesKeyboard, trayDragTranslation, trayOffset, trayVelocity } from "../../lib/trayMotion";
 import { useOnboarding } from "../../state/onboarding/store";
 import { useVoice } from "../../state/voice/store";
+import { cancelHoldToSpeak, openSpeechSettingsFromHold, useHoldLevels, useHoldPhase, useHoldTranscript } from "../../state/voice/holdVoice";
+import type { HoldPhase } from "../../state/voice/holdToSpeak";
 import { idleScrub, SCRUB, scrubBegin, scrubEnd, scrubMove, type RowFrame, type ScrubState } from "../../lib/trayScrub";
 import { rowFade, rowsFadeEdge, rowsOverflow, wholeRowsHeight } from "../../lib/trayRows";
 import { haptics } from "../../state/app/haptics";
@@ -39,7 +41,7 @@ import { deckTurn, usePhoneTurn } from "../../state/browse/deckTurn";
 import { completingFieldIsNative } from "../../platform/completingField";
 import { UiFrameMark, uiFrameMarkStyle } from "../ui/UiFrameMark";
 import { FaviconLoading } from "../ui/Favicon";
-import { preparedIdleKey, preparedIdleRows, searchPresented, subscribeIdleRows, searchState, setSearchText, typeSearch, warmSearchWhenIdle, whenSearchLeads, whenSearchPresents, type SearchOrigin, type SearchPresenting } from "../../state/search/store";
+import { preparedIdleKey, preparedIdleRows, searchPresented, subscribeIdleRows, searchState, setSearchText, typeSearch, useSearch, warmSearchWhenIdle, whenSearchLeads, whenSearchPresents, type SearchOrigin, type SearchPresenting } from "../../state/search/store";
 import { useBrowse } from "../../state/browse/store";
 import { pageUi } from "../../state/page/store";
 import { useGlassClarity } from "../../state/settings/appearance";
@@ -51,7 +53,7 @@ import { countUsage, reportLaunchTray } from "../../state/telemetry/telemetry";
 import { readableVeil } from "../../lib/readableInk";
 import { browseLayout, closingGate, concentricRadius, departBezier, shadowCss, DeckLookBackdrop, Favicon, FieldAccessory, iconRoles, smoothCorners, FloatingMenu, font, ink, LookFrost, MotionView, moveTo, radius, screenReaderActions, type MotionCurve, type MotionTarget, trayLandingDelayMs, space, stageMotion, barReturnMotion, slotAround, Symbol, SURFACES_FROST, tabsCurve, stroke, tabsInk, tabsLayout, Tappable, ToggleIconButton, trayMotion, trayShadow, useTheme, FadeView, fadeIsNative, floatingPanelLayout, useDesign, useReduceMotion } from "../ui";
 import { plateMaterial, SEARCH_PANEL_FACE, useSolidChrome, usesGlass, type PlateMaterial } from "../ui/LookViews";
-import { actionWords } from "../../lib/sharedWords";
+import { actionWords, destinationWords, dismissWords } from "../../lib/sharedWords";
 import { panelRowLayout, panelTitleLines, SuggestionRow } from "./SuggestionRow";
 import { MaterialSearchTray } from "./MaterialSearchView";
 import { DockedPins, PanelPins, usePanelPins } from "./NewTabPins";
@@ -1231,7 +1233,8 @@ function StagedTray() {
       {docked && mounted !== null ? (
         <Animated.View testID="trayDocked" collapsable={false} onAccessibilityEscape={closeFromTouch} pointerEvents={closing ? "none" : "box-none"} importantForAccessibility={closing ? "no-hide-descendants" : "auto"} accessibilityElementsHidden={closing} style={[styles.dockedCompanion, { top: insets.top + space.s, bottom: resting + place.cardGap + fieldHeight + space.s }, dockedFade, dragStyle]}>
           <View testID="trayRowsReveal" nativeID={SEARCH_ROWS_REVEAL_ID} collapsable={false} pointerEvents="box-none" style={styles.dockedReveal}>
-            <DockedPins closing={closing} />
+            <DockedTop closing={closing} />
+            <UnlessListeningQuietly>
             <TrayContentContext.Provider value={measuredRows}>
               <SearchPanelContext.Provider value={true}>
                 <DockedContext.Provider value={true}>
@@ -1243,6 +1246,7 @@ function StagedTray() {
                 </DockedContext.Provider>
               </SearchPanelContext.Provider>
             </TrayContentContext.Provider>
+            </UnlessListeningQuietly>
           </View>
         </Animated.View>
       ) : null}
@@ -1350,7 +1354,9 @@ const mayFocusTray = () => !useOnboarding.getState().showing && !useVoice.getSta
 
 function TrayField({ closing, standby = false, reveal }: { closing: boolean; standby?: boolean; reveal?: SharedValue<number> }) {
   const live = useSearchFieldVersion();
+  const voice = useSearchVoice() && !standby;
   const version = standby ? 0 : live;
+  if (voice) return <VoiceField />;
   return <FieldInput key={version} first={version === 0} closing={closing} standby={standby} reveal={version === 0 ? reveal : undefined} />;
 }
 
@@ -1470,6 +1476,116 @@ function FieldInput({ first, closing, standby = false, reveal }: { first: boolea
         </View>
       </View>
     </View>
+  );
+}
+
+const HOLD_PROMPT: Record<HoldPhase, string> = {
+  idle: "",
+  listening: "Listening",
+  cancelling: "Release to Cancel",
+  finishing: "",
+  asking: "Allow access to search by voice",
+  ready: "Now hold + and speak",
+  denied: "Voice Search Is Off",
+  unavailable: "Voice Search Isn’t Available",
+};
+
+const HOLD_GLYPH: Partial<Record<HoldPhase, string>> = { asking: "mic", ready: "mic", denied: "mic.slash", unavailable: "mic.slash" };
+
+const VOICE_METER_BARS = 5;
+const VOICE_BAR_WIDTH = 3;
+const VOICE_BAR_MIN = 4;
+const VOICE_BAR_SPAN = FIELD_ACCESSORY_GLYPH - VOICE_BAR_MIN;
+
+function VoiceMeter({ live, color }: { live: boolean; color: string }) {
+  const levels = useHoldLevels();
+  const shown = levels.slice(-VOICE_METER_BARS);
+  return (
+    <View testID="trayVoiceMeter" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.voiceMeter}>
+      {shown.map((level, at) => (
+        <View key={at} style={[styles.voiceBar, { height: VOICE_BAR_MIN + (live ? level : 0) * VOICE_BAR_SPAN, backgroundColor: color }]} />
+      ))}
+    </View>
+  );
+}
+
+function VoiceField() {
+  const theme = useTrayTheme();
+  const incognito = useIncognito();
+  const phase = useHoldPhase();
+  const transcript = useHoldTranscript();
+  const staged = useContext(StagedFieldContext);
+  const docked = useContext(DockedContext);
+  const panelField = useDesign() === "redesigned";
+  const { fontScale } = useWindowDimensions();
+  const fieldHeight = searchFieldHeight(fontScale);
+  const arcInk = searchPanelInk(incognito, theme.dark);
+  const outerField = { height: fieldHeight, borderRadius: searchFieldRadius(fieldHeight) };
+  const capsuleStyle = panelField
+    ? [styles.searchPanelField, outerField, docked ? styles.dockedField : { backgroundColor: arcInk.field, borderColor: arcInk.fieldEdge }]
+    : [styles.field, outerField, { backgroundColor: theme.fieldFill, borderColor: theme.fieldStroke }];
+  const inputHeight = panelField ? searchFieldInnerHeight(fieldHeight) : fieldHeight;
+  const heard = transcript.trim();
+  const prompted = phase === "cancelling" || phase === "idle" || HOLD_GLYPH[phase] !== undefined || !heard;
+  const shown = prompted ? HOLD_PROMPT[phase] || heard : heard;
+  const glyph = HOLD_GLYPH[phase];
+  const settings = phase === "denied";
+  return (
+    <View testID="trayVoiceRow" style={docked ? null : styles.searchPanelFieldArea}>
+      <View testID="trayFieldCapsule" onLayout={staged ? (event) => staged.onFieldHeight(event.nativeEvent.layout.height) : undefined} style={capsuleStyle}>
+        <View testID="trayFieldReveal" nativeID={staged ? SEARCH_REVEAL_ID : undefined} collapsable={false} style={[styles.fieldContents, panelField ? styles.panelField : null]}>
+          {glyph && nativeSymbolFor("plus") ? (
+            <NativeGlyph systemName={glyph} pointSize={FIELD_ACCESSORY_GLYPH * sfPointSizePerSide("mic")} weight="regular" color={theme.foregroundSecondary} style={styles.incognitoGlyph} />
+          ) : (
+            <VoiceMeter live={phase === "listening"} color={phase === "listening" ? theme.foregroundPrimary : theme.foregroundTertiary} />
+          )}
+          <Text
+            testID="trayVoiceText"
+            accessibilityLiveRegion="polite"
+            accessibilityLabel={heard && !prompted ? `${VOICE_SEARCH}, ${heard}` : shown}
+            numberOfLines={1}
+            ellipsizeMode="head"
+            maxFontSizeMultiplier={searchPanel.maxTextScale}
+            style={[font.title3, styles.input, styles.leavingText, panelField ? styles.searchPanelWeight : null, { minHeight: inputHeight, lineHeight: inputHeight, color: prompted ? theme.foregroundTertiary : theme.foregroundPrimary }]}
+          >
+            {shown}
+          </Text>
+          <Tappable testID={settings ? "trayVoiceSettings" : "trayVoiceCancel"} kind="text" label={settings ? HOLD_SETTINGS : dismissWords.cancel} onPress={settings ? openSpeechSettingsFromHold : cancelHoldToSpeak} hitSlop={space.s} style={styles.voiceAction}>
+            <Text maxFontSizeMultiplier={searchPanel.maxTextScale} style={[font.body, { color: settings ? theme.spaceAccentInk : theme.foregroundSecondary }]}>
+              {settings ? HOLD_SETTINGS : dismissWords.cancel}
+            </Text>
+          </Tappable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const HOLD_SETTINGS = destinationWords.settings;
+
+const HOLD_NOTE: Partial<Record<HoldPhase, string>> = {
+  asking: "Ardia listens only while you hold +.",
+  denied: "Voice search needs the microphone and speech recognition. You can turn them on for Ardia in Settings.",
+  unavailable: "Speech recognition isn’t available for your keyboard’s language right now. Try again later.",
+};
+
+function DockedTop({ closing }: { closing: boolean }) {
+  return useSearchVoice() ? <VoiceNote /> : <DockedPins closing={closing} />;
+}
+
+function UnlessListeningQuietly({ children }: { children: ReactNode }) {
+  const quiet = useSearch((state) => state.voice && !state.text.trim());
+  return quiet ? null : <>{children}</>;
+}
+
+function VoiceNote() {
+  const theme = useTrayTheme();
+  const note = HOLD_NOTE[useHoldPhase()];
+  if (!note) return null;
+  return (
+    <Animated.Text testID="trayVoiceNote" entering={resultsIn} exiting={resultsOut} maxFontSizeMultiplier={searchPanel.maxTextScale} style={[font.subheadline, styles.voiceNote, { color: theme.foregroundSecondary }]}>
+      {note}
+    </Animated.Text>
   );
 }
 
@@ -1992,6 +2108,10 @@ const styles = StyleSheet.create({
   fieldContents: { flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center" },
   input: { flex: 1, paddingVertical: 0 },
   leavingText: { textAlignVertical: "center" },
+  voiceMeter: { width: FIELD_ACCESSORY_GLYPH, height: FIELD_ACCESSORY_GLYPH, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  voiceBar: { width: VOICE_BAR_WIDTH, borderRadius: VOICE_BAR_WIDTH / 2 },
+  voiceAction: { paddingHorizontal: space.xs },
+  voiceNote: { textAlign: "center", paddingHorizontal: searchPanel.fieldInset * 2, paddingBottom: space.l },
   rows: { flex: 1 },
   dockedRows: { flexGrow: 0, flexShrink: 1 },
   dockedField: { backgroundColor: ink.clear, borderColor: ink.clear },

@@ -85,7 +85,7 @@ export { type SystemLookNow } from "./systemLookRules";
 export { type BudgetState, type FrameSample, type LookMode, type SystemLook } from "./lookBudgetRules";
 export { favicons, type FaviconLook, type FaviconTone } from "./favicons";
 export { network, type NetworkEvent } from "./network";
-export { canUseSpeech, speech, type SpeechAccess, type SpeechEvent, type SpeechProblem } from "./voice";
+export { canUseSpeech, speech, type SpeechAccess, type SpeechAccessStatus, type SpeechEvent, type SpeechProblem, type SpeechStart } from "./voice";
 export type {
   BookmarkItem,
   ConnectResult,

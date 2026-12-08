@@ -3,7 +3,11 @@ import type { Subscription } from "./pageTypes";
 
 export type SpeechAccess = "granted" | "denied" | "unavailable";
 
-export type SpeechProblem = "language" | "service";
+export type SpeechAccessStatus = SpeechAccess | "undetermined";
+
+export type SpeechStart = { onDeviceOnly?: boolean };
+
+export type SpeechProblem = "language" | "service" | "interrupted";
 
 export type SpeechEvent =
   | { type: "text"; session: number; text: string; isFinal: boolean }
@@ -13,7 +17,8 @@ export type SpeechEvent =
 type SpeechNative = {
   isAvailable(): Promise<boolean>;
   requestAccess(): Promise<SpeechAccess>;
-  start(session: number): Promise<void>;
+  accessStatus?(): Promise<SpeechAccessStatus>;
+  start(session: number, options?: SpeechStart): Promise<void>;
   stop(): Promise<void>;
   addListener(eventName: "onSpeech", listener: (event: SpeechEvent) => void): Subscription;
 };
@@ -25,9 +30,13 @@ export const canUseSpeech = () => native !== null;
 export const speech = {
   isAvailable: async (): Promise<boolean> => (native ? native.isAvailable() : false),
   requestAccess: async (): Promise<SpeechAccess> => (native ? native.requestAccess() : "unavailable"),
-  start: async (session: number): Promise<void> => {
+  accessStatus: async (): Promise<SpeechAccessStatus> => {
+    if (!native) return "unavailable";
+    return native.accessStatus ? native.accessStatus() : "undetermined";
+  },
+  start: async (session: number, options: SpeechStart = {}): Promise<void> => {
     if (!native) throw new Error("speech is unavailable");
-    await native.start(session);
+    await native.start(session, options);
   },
   stop: async (): Promise<void> => {
     await native?.stop();

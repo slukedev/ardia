@@ -1,7 +1,7 @@
 import { StyleSheet, View, type ViewProps, type ViewStyle } from "react-native";
 import { haptics } from "../../state/app/haptics";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import { newIncognitoTab, newRegularTab, newTab, reopenLastClosed } from "../../state/browse/store";
+import { newIncognitoTab, newRegularTab, newTab, newTabFromPlus, reopenLastClosed } from "../../state/browse/store";
 import { menuOpenedHaptic } from "../../state/browse/tabMenus";
 import { useCanReopen, useIncognito } from "../../state/tabs/hooks";
 import { actionWords, incognitoWords } from "../../lib/sharedWords";
@@ -36,6 +36,21 @@ export function plusMenuItems(incognito: boolean, canReopen: boolean, onCloseAll
       : [{ label: actionWords.newIncognitoTab, icon: "eyes" as const, onPress: newIncognitoTab }]),
     ...(canReopen ? [{ label: "Reopen Closed Tab", icon: "arrowUturnBackward" as const, onPress: reopenLastClosed }] : []),
     ...(onCloseAll ? ["divider" as const, { label: incognito ? incognitoWords.closeIncognitoTabs : CLOSE_ALL_TABS, icon: "xmark" as const, destructive: true, onPress: onCloseAll }] : []),
+  ];
+}
+
+export function tappedPlusMenu(incognito: boolean, canReopen: boolean): MenuItem[] {
+  return [
+    ...(incognito
+      ? [
+          { label: actionWords.newIncognitoTab, icon: "eyes" as const, onPress: newTabFromPlus },
+          { label: actionWords.newTab, icon: iconRoles.newTab, onPress: newRegularTab },
+        ]
+      : [
+          { label: actionWords.newTab, icon: iconRoles.newTab, onPress: newTabFromPlus },
+          { label: actionWords.newIncognitoTab, icon: "eyes" as const, onPress: newIncognitoTab },
+        ]),
+    ...(canReopen ? [{ label: "Reopen Closed Tab", icon: "arrowUturnBackward" as const, onPress: reopenLastClosed }] : []),
   ];
 }
 

@@ -41,6 +41,10 @@ import { DeckLeadingGlyph, PlusGlyph, SearchTabsGlyph, SearchTabsGlyphs } from "
 import { DUO_PLUS_ABOVE, type DuoSqueeze } from "../../lib/bottomBarSpan";
 import { pageWords } from "../../lib/sharedWords";
 import { BarGlass, barMergeTravel, useBarSystemGlass, usePlusTint } from "./BarGlass";
+import { holdPlusArmed, holdPlusInterrupted, holdPlusLifted, holdPlusMoved, useHoldPlusToSpeak, warmHoldToSpeak } from "../../state/voice/holdVoice";
+import { HOLD_ARM_MS } from "../../state/voice/holdToSpeak";
+import { presentVoiceSearchFrom } from "../search/VoiceSearchView";
+import type { MenuOpener } from "../ui/MenuTrigger";
 
 type Props = {
   tab: BrowserTab;
@@ -418,6 +422,10 @@ export function plusGlyphLiftScale(held: number, reduceMotion: boolean): number 
 }
 
 const TABS_LONG_PRESS_MS = 500;
+
+const VOICE_SEARCH_ACTION = "Voice Search";
+
+const SPEAKS_HINT = "Opens new tab options. Touch and hold to search by voice.";
 const TABS_TAP_OUTLASTS_HOLD_MS = 150;
 const TABS_PRESS_DRIFT = 24;
 
@@ -546,13 +554,38 @@ export function FloatingPlusButton({ tab, dark, testID, glass, glyphs, fold = nu
     if (tabSwitchCuts() && isTouchRelease(event)) return;
     holdNow.current?.(event);
   }, []);
+  const speaks = useHoldPlusToSpeak();
+  const menuOpener: MenuOpener = useRef(null);
+  const openMenu = useCallback(() => menuOpener.current?.(), []);
+  const plusButton = useRef<ViewInstance>(null);
+  const voiceActions = useMemo(() => (speaks ? [{ name: "voiceSearch", label: VOICE_SEARCH_ACTION, run: () => presentVoiceSearchFrom(() => plusButton.current) }] : undefined), [speaks]);
+  useEffect(() => {
+    if (speaks) warmHoldToSpeak();
+  }, [speaks]);
   const plusGesture = useMemo(() => {
+    const speak = Gesture.LongPress()
+      .withTestId(`${testID}Speak`)
+      .minDuration(HOLD_ARM_MS)
+      .maxDistance(TABS_PRESS_DRIFT)
+      .shouldCancelWhenOutside(false)
+      .enabled(tabSwitchCuts() && speaks && !hidden)
+      .onStart((event) => {
+        touch.value = IDLE_PLUS_TOUCH;
+        runOnJS(holdPlusArmed)(event.absoluteX, event.absoluteY);
+      })
+      .onTouchesMove((event) => {
+        const finger = event.allTouches[0];
+        if (finger) runOnJS(holdPlusMoved)(finger.absoluteX, finger.absoluteY);
+      })
+      .onEnd((_event, success) => {
+        runOnJS(success ? holdPlusLifted : holdPlusInterrupted)();
+      });
     const hold = Gesture.LongPress()
       .withTestId(`${testID}Hold`)
       .minDuration(TABS_LONG_PRESS_MS)
       .maxDistance(TABS_PRESS_DRIFT)
       .shouldCancelWhenOutside(false)
-      .enabled(tabSwitchCuts() && !hidden)
+      .enabled(tabSwitchCuts() && !speaks && !hidden)
       .onStart((event) => {
         touch.value = IDLE_PLUS_TOUCH;
         runOnJS(holdPlus)(event.absoluteX, event.absoluteY);
@@ -570,6 +603,10 @@ export function FloatingPlusButton({ tab, dark, testID, glass, glyphs, fold = nu
         if (event.numberOfTouches > 0) return;
         manager.fail();
         if (!step.accepted) return;
+        if (speaks) {
+          runOnJS(openMenu)();
+          return;
+        }
         const settled = swipeOffset === null || Math.abs(swipeOffset.value) < 0.5;
         runOnJS(pressAccepted)(settled ? revealStandbyOnPress(tabId, layout, incognito) : NO_EARLY_REVEAL);
       })
@@ -580,16 +617,16 @@ export function FloatingPlusButton({ tab, dark, testID, glass, glyphs, fold = nu
       .onFinalize(() => {
         touch.value = IDLE_PLUS_TOUCH;
       });
-    return Gesture.Race(hold, tap);
-  }, [incognito, tabId, layout, testID, touch, swipeOffset, pressAccepted, holdPlus, hidden]);
+    return Gesture.Race(speak, hold, tap);
+  }, [incognito, tabId, layout, testID, touch, swipeOffset, pressAccepted, holdPlus, hidden, speaks, openMenu]);
   return (
     <View testID={`${testID}Slot`} collapsable={false} pointerEvents={hidden ? "none" : "box-none"} importantForAccessibility={hidden ? "no-hide-descendants" : "auto"} accessibilityElementsHidden={hidden} style={[styles.circleHit, hidden ? styles.plusHidden : null]}>
-    <BrowsingPlusMenuTrigger incognito={tab.isPrivate}>
+    <BrowsingPlusMenuTrigger incognito={tab.isPrivate} tapOpens={speaks} opener={menuOpener}>
       {({ onLongPress }) => {
         holdNow.current = onLongPress;
         return (
         <GestureDetector gesture={plusGesture}>
-        <PressInPlace label={newTabLabel(tab.isPrivate)} hint="Touch and hold for more options." onPress={pressFromButton} onLongPress={onLongPress ? pressHeld : undefined} dims="glyph" round style={styles.circleHit}>
+        <PressInPlace ref={plusButton} label={newTabLabel(tab.isPrivate)} hint={speaks ? SPEAKS_HINT : "Touch and hold for more options."} actions={voiceActions} onPress={speaks ? openMenu : pressFromButton} onLongPress={onLongPress ? pressHeld : undefined} dims="glyph" round style={styles.circleHit}>
           <GestureDetector gesture={lift.touch}>
           <Animated.View testID={`${testID}Lift`} nativeID={anchorId} collapsable={false} style={[styles.circle, lifted]}>
           <PlusSurface testID={testID} shape="circle" cornerRadius={capsule(floatingBarLayout.control)} incognito={tab.isPrivate} dark={dark} barShadow={chromeLayout.barCastsShadow} shown={hidden ? false : glass?.shown} shownMs={glass?.shownMs} tint={plusTint.glass} style={styles.circle}>

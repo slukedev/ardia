@@ -65,8 +65,10 @@ class SpeechRecorder private constructor(private val recognizer: SpeechRecognize
     companion object {
         fun isAvailable(context: Context): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
 
+        fun canRecognizeOnDevice(context: Context): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+
         fun start(context: Context, events: DictationEvents): SpeechRecorder {
-            val onDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+            val onDevice = canRecognizeOnDevice(context)
             val recognizer = if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
             return SpeechRecorder(recognizer, events).also { it.begin() }
         }

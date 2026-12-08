@@ -17,6 +17,7 @@ export type Preferences = {
   swipeNavigation: SwipeNavigationMode;
   appLinks: AppLinkPreference;
   searchSuggestions: boolean;
+  holdPlusToSpeak: boolean;
   searchEngineId: string;
   collapsesBottomBar: boolean | null;
   autoOpensKeyboard: boolean;
@@ -68,6 +69,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   swipeNavigation: "anywhere",
   appLinks: "ardia",
   searchSuggestions: true,
+  holdPlusToSpeak: true,
   searchEngineId: "google",
   collapsesBottomBar: null,
   autoOpensKeyboard: false,
@@ -104,6 +106,7 @@ export const PREFERENCE_KEYS: Record<keyof Preferences, string> = {
   swipeNavigation: "browsing.swipeNavigation",
   appLinks: "browsing.appLinks",
   searchSuggestions: "browsing.searchSuggestions",
+  holdPlusToSpeak: "browsing.holdPlusToSpeak",
   searchEngineId: "browsing.searchEngine",
   collapsesBottomBar: "settings.collapseBottomBar",
   autoOpensKeyboard: "settings.autoOpenKeyboard",
@@ -170,6 +173,7 @@ const PARSERS: { [K in keyof Preferences]: (raw: string) => Preferences[K] | und
   swipeNavigation: oneOf<SwipeNavigationMode>(["anywhere", "screenEdges", "disabled"]),
   appLinks: oneOf<AppLinkPreference>(["ardia", "app"]),
   searchSuggestions: flag,
+  holdPlusToSpeak: flag,
   searchEngineId: (raw) => raw || undefined,
   collapsesBottomBar: flag,
   autoOpensKeyboard: flag,

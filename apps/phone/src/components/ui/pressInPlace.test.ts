@@ -124,7 +124,7 @@ function createHookRuntime(): HookRuntime {
 function chainableGesture(): Record<string, unknown> {
   const gesture: Record<string, unknown> = {};
   const chain = () => gesture;
-  for (const method of ["withTestId", "enabled", "shouldCancelWhenOutside", "onTouchesDown", "onTouchesUp", "onTouchesCancelled", "onFinalize", "minDuration", "maxDuration", "maxDistance", "onStart", "onBegin", "onEnd"]) {
+  for (const method of ["withTestId", "enabled", "shouldCancelWhenOutside", "onTouchesDown", "onTouchesUp", "onTouchesCancelled", "onFinalize", "minDuration", "maxDuration", "maxDistance", "onStart", "onBegin", "onEnd", "onUpdate", "activateAfterLongPress", "minDistance", "onTouchesMove"]) {
     gesture[method] = chain;
   }
   return gesture;
@@ -162,6 +162,7 @@ function createGestureHandlerStub() {
     Gesture: {
       Manual: chainableGesture,
       LongPress: chainableGesture,
+      Pan: chainableGesture,
       Tap: chainableGesture,
       Race: () => chainableGesture(),
     },
@@ -641,6 +642,16 @@ test("all glass bar button consumers wire round={true} to PressInPlace and activ
     },
     "../../lib/bottomBarSpan": { DUO_PLUS_ABOVE: 54 },
     "../../lib/sharedWords": { pageWords: { untitledTab: "Untitled" } },
+    "../../state/voice/holdVoice": {
+      holdPlusArmed: () => undefined,
+      holdPlusInterrupted: () => undefined,
+      holdPlusLifted: () => undefined,
+      holdPlusMoved: () => undefined,
+      useHoldPlusToSpeak: () => false,
+      warmHoldToSpeak: () => undefined,
+    },
+    "../../state/voice/holdToSpeak": { HOLD_ARM_MS: 350 },
+    "../search/VoiceSearchView": { presentVoiceSearchFrom: () => undefined },
   };
 
   const tab = { id: "t1", url: "https://example.com", title: "Example", isPrivate: false, faviconUrl: null };
