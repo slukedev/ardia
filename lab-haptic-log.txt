@@ -1,0 +1,15 @@
+getpwuid_r did not find a match for uid 501
+Filtering the log data using "composedMessage CONTAINS "PAGELAB haptic" OR composedMessage CONTAINS "PAGELAB look reduceMotion" OR composedMessage CONTAINS "PAGELAB swipe""
+Timestamp               Ty Process[PID:TID]
+2026-12-07 13:02:28.818 Df Ardia[67040:393b53] (Foundation) PAGELAB look reduceMotion=0
+2026-12-07 13:02:42.059 Df Ardia[67040:3939cd] (Foundation) PAGELAB haptic land via=ui main=1 lag=0.6ms frame=10 sinceVsync=34.3ms untilNextVsync=-17.6ms
+2026-12-07 13:02:42.059 Df Ardia[67040:393b53] (Foundation) PAGELAB swipe accepted turn=1 source=75F5844C-51AA-4CBE-9846-EE7900CF8B61 candidate=0818DDED-ED48-4945-877F-31189101D627 projected=352 reason=accepted
+2026-12-07 13:02:45.226 Df Ardia[67040:3939cd] (Foundation) PAGELAB haptic land via=ui main=1 lag=0.3ms frame=190 sinceVsync=34.3ms untilNextVsync=-17.6ms
+2026-12-07 13:02:45.226 Df Ardia[67040:393b53] (Foundation) PAGELAB swipe accepted turn=2 source=0818DDED-ED48-4945-877F-31189101D627 candidate=596A018A-A9BE-47A3-B5D9-66347BD8713D projected=299 reason=accepted
+2026-12-07 13:02:48.226 Df Ardia[67040:3939cd] (Foundation) PAGELAB haptic land via=ui main=1 lag=0.2ms frame=358 sinceVsync=34.2ms untilNextVsync=-17.5ms
+2026-12-07 13:02:48.226 Df Ardia[67040:393b53] (Foundation) PAGELAB swipe accepted turn=3 source=596A018A-A9BE-47A3-B5D9-66347BD8713D candidate=0818DDED-ED48-4945-877F-31189101D627 projected=-381 reason=accepted
+2026-12-07 13:02:51.326 Df Ardia[67040:3939cd] (Foundation) PAGELAB haptic land via=ui main=1 lag=0.3ms frame=534 sinceVsync=34.3ms untilNextVsync=-17.6ms
+2026-12-07 13:02:51.326 Df Ardia[67040:393b53] (Foundation) PAGELAB swipe accepted turn=4 source=0818DDED-ED48-4945-877F-31189101D627 candidate=75F5844C-51AA-4CBE-9846-EE7900CF8B61 projected=-296 reason=accepted
+2026-12-07 13:02:54.459 Df Ardia[67040:3939cd] (Foundation) PAGELAB haptic land via=ui main=1 lag=0.6ms frame=713 sinceVsync=34.3ms untilNextVsync=-17.6ms
+2026-12-07 13:02:54.459 Df Ardia[67040:393b53] (Foundation) PAGELAB swipe accepted turn=5 source=75F5844C-51AA-4CBE-9846-EE7900CF8B61 candidate=0818DDED-ED48-4945-877F-31189101D627 projected=312 reason=accepted
+Child process terminated with signal 15: Terminated
