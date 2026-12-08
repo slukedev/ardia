@@ -378,19 +378,19 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					AF56FEA9443A3F2A9D139653 = {
-						DevelopmentTeam = U5L5T3NGVV;
+						DevelopmentTeam = W3Y3Z7CJH2;
 						ProvisioningStyle = Automatic;
 					};
 					CF60F2D18AB253CC46A4E428 = {
-						DevelopmentTeam = U5L5T3NGVV;
+						DevelopmentTeam = W3Y3Z7CJH2;
 						ProvisioningStyle = Automatic;
 					};
 					DD52C294A990971E005E6738 = {
-						DevelopmentTeam = U5L5T3NGVV;
+						DevelopmentTeam = W3Y3Z7CJH2;
 						ProvisioningStyle = Automatic;
 					};
 					DD96EB2018C132DC7649EED8 = {
-						DevelopmentTeam = U5L5T3NGVV;
+						DevelopmentTeam = W3Y3Z7CJH2;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -639,7 +639,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Share.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Share-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Ardia;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ardia Preview";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -647,7 +647,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = com.ardia.browser.ios.share;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.slukedev.ardia.preview.share;
 				PRODUCT_NAME = ArdiaShare;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -696,7 +696,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = U5L5T3NGVV;
+				DEVELOPMENT_TEAM = W3Y3Z7CJH2;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -745,7 +745,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Share.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Share-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Ardia;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ardia Preview";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -753,7 +753,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = com.ardia.browser.ios.share;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.slukedev.ardia.preview.share;
 				PRODUCT_NAME = ArdiaShare;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -771,7 +771,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Ardia;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ardia Preview";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -779,7 +779,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = com.ardia.browser.ios.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.slukedev.ardia.preview.widgets;
 				PRODUCT_NAME = ArdiaWidgets;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -815,7 +815,7 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = com.ardia.browser.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.slukedev.ardia.preview;
 				PRODUCT_NAME = Ardia;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -834,7 +834,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Open.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Open-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Open in Ardia";
+				INFOPLIST_KEY_CFBundleDisplayName = "Open in Ardia Preview";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -842,7 +842,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = com.ardia.browser.ios.open;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.slukedev.ardia.preview.open;
 				PRODUCT_NAME = ArdiaOpen;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -891,7 +891,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = U5L5T3NGVV;
+				DEVELOPMENT_TEAM = W3Y3Z7CJH2;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -933,7 +933,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Ardia;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ardia Preview";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -941,7 +941,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = com.ardia.browser.ios.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.slukedev.ardia.preview.widgets;
 				PRODUCT_NAME = ArdiaWidgets;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -977,7 +977,7 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = com.ardia.browser.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.slukedev.ardia.preview;
 				PRODUCT_NAME = Ardia;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -996,7 +996,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Open.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Open-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Open in Ardia";
+				INFOPLIST_KEY_CFBundleDisplayName = "Open in Ardia Preview";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1004,7 +1004,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = com.ardia.browser.ios.open;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.slukedev.ardia.preview.open;
 				PRODUCT_NAME = ArdiaOpen;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;

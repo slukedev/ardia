@@ -11,7 +11,7 @@
       "edgeToEdgeEnabled": true
     },
     "ios": {
-      "bundleIdentifier": "com.ardia.browser.ios",
+      "bundleIdentifier": "dev.slukedev.ardia.preview",
       "supportsTablet": false
     },
     "experiments": {
