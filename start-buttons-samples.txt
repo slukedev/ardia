@@ -1,0 +1,8 @@
+start-light-bar.png          tabs: glass #F0ADBC glyph #000000 | plus: glass #F3ADBA glyph #000000 | settings: glass #F0A9B4 glyph #000000
+start-light-plus.png         tabs: glass #F0ADBC glyph #000000 | plus: glass #F3ADBA glyph #000000 | settings: glass #F0A9B4 glyph #000000
+start-dark-bar.png           tabs: glass #5A343B glyph #FFFFFF | plus: glass #60353C glyph #FFFFFF | settings: glass #63363C glyph #FFFFFF
+start-dark-plus.png          tabs: glass #5A343B glyph #FFFFFF | plus: glass #60353C glyph #FFFFFF | settings: glass #63363C glyph #FFFFFF
+start-incognito-bar.png      tabs: glass #39393D glyph #FFFFFF | plus: glass #3B3B3F glyph #FFFFFF | settings: glass #3C3C41 glyph #FFFFFF
+start-incognito-plus.png     tabs: glass #39393D glyph #FFFFFF | plus: glass #3B3B3F glyph #FFFFFF | settings: glass #3C3C41 glyph #FFFFFF
+start-light.png              tabs: glass #F0ADBC glyph #000000 | plus: glass #E79FAC glyph #000000 | settings: glass #F0A9B4 glyph #000000
+start-dark.png               tabs: glass #5A343B glyph #FFFFFF | plus: glass #60353C glyph #B25B6B | settings: glass #63363C glyph #FFFFFF
