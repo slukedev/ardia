@@ -40,6 +40,8 @@ On iPhone, missing on Android:
 | The search field's Incognito eyes close with a blink when Incognito turns on and open again when it turns off, with a light haptic as they close | `IncognitoMark` swaps to its closed state with no animation and no haptic. An AnimatedVectorDrawable from the open to the closed mark would match |
 | Bar Tint: Whole Bar, New Tab Button or None decides which bar controls take the Space's color | the drawn glass bar (and the deck bar) keeps the Space tint on the address, tabs and deck controls whatever the choice; only None clears it from +. The rule is `barTintFor` in `barGlassRules.ts`: pass its `glass` (null when untinted) as `glassTint` in `BarGlass` and `ChromeGlass` on the drawn path |
 | The page loading line in the address capsule is driven natively from the web view, so it starts and finishes on time while JavaScript is busy | the same line is drawn on the UI thread, but its start and finish reach it through the JS thread's page state, so under JS load they can land late |
+| The bar unfolds at the bottom of a page and folds on the first frame of a fling | Android's tracker keeps the bar folded at the end of a page and has no fling projection |
+| A page swipe that starts while the last one settles is taken, so two quick back swipes go back twice | Android's `busy` still refuses it |
 
 On Android, missing on iPhone:
 
