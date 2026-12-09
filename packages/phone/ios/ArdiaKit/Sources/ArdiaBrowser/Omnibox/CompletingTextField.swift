@@ -36,6 +36,14 @@ open class CompletingTextField: UITextField {
 
   private var still: UIView?
 
+  public func caretAtStart() {
+    selectedTextRange = textRange(from: beginningOfDocument, to: beginningOfDocument)
+    UIView.performWithoutAnimation {
+      layoutIfNeeded()
+      for scroller in Self.scrollers(in: self) { scroller.setContentOffset(.zero, animated: false) }
+    }
+  }
+
   public func selectAllShowingStart() {
     selectedTextRange = textRange(from: beginningOfDocument, to: endOfDocument)
     UIView.performWithoutAnimation {
@@ -236,7 +244,9 @@ public final class CompletingFieldEditing: NSObject, UITextFieldDelegate {
   public var onFocusChange: (Bool) -> Void = { _ in }
   public var selectsAllOnFocus = false
   public var maxLength: Int?
+  public var holdsSelection = false
   private var didSelectAllOnFocus = false
+  private var selectionWaits = false
 
   public override init() {
     super.init()
@@ -310,8 +320,20 @@ public final class CompletingFieldEditing: NSObject, UITextFieldDelegate {
     onFocusChange(true)
     if selectsAllOnFocus, !didSelectAllOnFocus, !(textField.text ?? "").isEmpty {
       didSelectAllOnFocus = true
+      guard !holdsSelection else {
+        selectionWaits = true
+        return
+      }
       DispatchQueue.main.async { (textField as? CompletingTextField)?.selectAllShowingStart() ?? textField.selectAll(nil) }
     }
+  }
+
+  public func releaseSelection(in field: CompletingTextField) {
+    holdsSelection = false
+    guard selectionWaits else { return }
+    selectionWaits = false
+    guard field.isFirstResponder, !(field.text ?? "").isEmpty else { return }
+    field.selectAllShowingStart()
   }
 
   public func textFieldDidChangeSelection(_ textField: UITextField) {

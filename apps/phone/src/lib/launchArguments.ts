@@ -25,9 +25,12 @@ export type LaunchArguments = {
   opensSettings: boolean;
   settingsPage: string | null;
   restingStart: boolean;
+  nowPlaying: boolean;
   collapseBar: boolean;
   color: string | null;
   interfaceStyle: string | null;
+  barTint: string | null;
+  tintNewTabMenu: string | null;
   colorScheme: string | null;
   glassClarity: string | null;
   toast: string | null;
@@ -111,9 +114,12 @@ export function parseLaunchArguments(values: Record<string, LaunchValue>): Launc
     opensSettings: flag(values, "ArdiaOpenSettings"),
     settingsPage: text(values, "ArdiaSettingsPage"),
     restingStart: flag(values, "ArdiaRestingStart"),
+    nowPlaying: flag(values, "ArdiaNowPlaying"),
     collapseBar: flag(values, "ArdiaCollapseBar"),
     color: text(values, "ArdiaColor"),
     interfaceStyle: text(values, "ArdiaInterfaceStyle"),
+    barTint: text(values, "ArdiaBarTint"),
+    tintNewTabMenu: text(values, "ArdiaTintNewTabMenu"),
     colorScheme: text(values, "ArdiaColorScheme"),
     glassClarity: text(values, "ArdiaGlassClarity"),
     toast: text(values, "ArdiaToast"),

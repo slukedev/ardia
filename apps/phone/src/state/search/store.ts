@@ -21,6 +21,8 @@ export type SearchOrigin = "home" | "start" | "page";
 
 export type SearchEnding = "submitted" | "cancelled";
 
+export type SearchFrom = "address" | "plus";
+
 export type TrayArrival = "rises" | "atRest" | "dockedMenu";
 
 type SearchState = {
@@ -36,6 +38,7 @@ type SearchState = {
   fieldVersion: number;
   incognitoOnCancel: boolean | null;
   arrival: TrayArrival;
+  from: SearchFrom;
   editsPage: boolean;
   coversTone: boolean;
 };
@@ -53,6 +56,7 @@ export const useSearch = create<SearchState>()(() => ({
   fieldVersion: 0,
   incognitoOnCancel: null,
   arrival: "rises",
+  from: "address",
   editsPage: false,
   coversTone: false,
 }));
@@ -67,14 +71,9 @@ let pasteReadIn: number | null = null;
 
 const currentSourcesKey = () => `${sourcesKey(useTabs.getState().listing, history().revision(), syncData().revision)}:${useTabs.getState().spaces.current}`;
 
-let clearsPagePrefill = false;
 let refreshFallback: ReturnType<typeof setTimeout> | null = null;
 let pendingRefresh: (() => void) | null = null;
 let preparing: ReturnType<typeof setTimeout> | null = null;
-
-export const setSearchClearsPagePrefill = (clears: boolean) => {
-  clearsPagePrefill = clears;
-};
 
 const SEARCH_WARM_AFTER_LAUNCH_MS = 1500;
 const REFRESH_WITHOUT_PRESENTATION_MS = 300;
@@ -247,16 +246,22 @@ export function whenSearchPresents(hook: ((presenting: SearchPresenting) => stri
   presentsWith = hook;
 }
 
-export function presentSearch(origin: SearchOrigin, text = "", incognitoOnCancel: boolean | null = null, page: SuggestContext | null = null, arrival: TrayArrival = "rises") {
+let leadsWith: ((from: SearchFrom) => void) | null = null;
+
+export function whenSearchLeads(hook: ((from: SearchFrom) => void) | null) {
+  leadsWith = hook;
+}
+
+export function presentSearch(origin: SearchOrigin, text = "", incognitoOnCancel: boolean | null = null, page: SuggestContext | null = null, arrival: TrayArrival = "rises", from: SearchFrom = "address") {
+  if (arrival !== "atRest" && !useSearch.getState().open) leadsWith?.(from);
   markSearchPressed(Date.now(), useTabs.getState().incognito);
   if (arrival !== "atRest") beginInteraction("tray open", INTERACTION_WINDOW_MS.trayOpen);
   dropQueuedDraft();
   context = page ?? { currentUrl: null, currentTabId: null };
   paste = null;
   const editsPage = page?.currentUrl != null;
-  const asked = editsPage && clearsPagePrefill ? "" : text;
-  const adopted = useSearch.getState().open ? null : (presentsWith?.({ text: asked, origin, incognito: useTabs.getState().incognito, editsPage, prepared: preparedIdleKey() }) ?? null);
-  const shownText = asked === "" && adopted ? adopted : asked;
+  const adopted = useSearch.getState().open ? null : (presentsWith?.({ text, origin, incognito: useTabs.getState().incognito, editsPage, prepared: preparedIdleKey() }) ?? null);
+  const shownText = text === "" && adopted ? adopted : text;
   if (!shownText.trim() && !idleCache.hasScope() && !useTabs.getState().incognito) countUsage("search_opens_cold");
   useSearch.setState((state) => ({
     open: true,
@@ -271,10 +276,11 @@ export function presentSearch(origin: SearchOrigin, text = "", incognitoOnCancel
     fieldVersion: 0,
     incognitoOnCancel,
     arrival,
+    from,
     editsPage,
   }));
   markSearchPhase("open");
-  if (shownText !== asked) typeSearch(shownText);
+  if (shownText !== text) typeSearch(shownText);
   offerPaste(useSearch.getState().session);
   refreshAfterOpening(useSearch.getState().session);
 }

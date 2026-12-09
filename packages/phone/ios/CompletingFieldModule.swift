@@ -93,6 +93,22 @@ final class CompletingFieldView: ExpoView {
   }
 
   @MainActor
+  func holdSelection() {
+    editing.holdsSelection = true
+  }
+
+  @MainActor
+  func showStart() {
+    guard field.isFirstResponder else { return }
+    field.caretAtStart()
+  }
+
+  @MainActor
+  func releaseSelection() {
+    editing.releaseSelection(in: field)
+  }
+
+  @MainActor
   func blur() {
     field.wantsFocus = false
     field.resignFirstResponder()

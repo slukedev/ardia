@@ -480,6 +480,8 @@ function createConsumerHarness() {
     floatingBarLayout: { control: 44, gap: 10, menuSymbol: 18, siteIcon: 14, addressSpacing: 8, addressLead: 14 },
     iconRoles: { newTab: "plus" },
     startLayout: { circleGlyph: 18 },
+    useReduceMotion: () => false,
+    useProfileLook: () => ({}),
     useWashTint: () => "rgba(0,0,0,0.08)",
   };
 
@@ -492,7 +494,7 @@ function createConsumerHarness() {
       "react-native-gesture-handler": gestureHandler,
       "../../state/app/haptics": { haptics },
       "../ui": uiBarrel,
-      "../ui/PressInPlace": { PressedGlyph: Stub("PressedGlyph") },
+      "../ui/PressInPlace": { PressedGlyph: Stub("PressedGlyph"), pressedScale: () => 1, usePressTouch: () => ({ held: { value: 0 }, touch: {} }) },
       ...extraMocks,
     });
     const component = mod[exportName] as (p: Record<string, unknown>) => unknown;
@@ -520,6 +522,8 @@ test("all glass bar button consumers wire round={true} to PressInPlace and activ
     {
       "../ui/sfSymbolNames": { SF_SYMBOL_NAMES: { gearshape: "gearshape" } },
       "../settings/UpdateDot": { NoticeDot: Stub("NoticeDot"), dotBesideGlyph: () => ({}), withUpdateWords: (label: string) => label },
+      "../browsing/BarGlass": { BarGlass: Stub("BarGlass") },
+      "../tabs/ChromeButtons": { FadingGlyphs: Stub("FadingGlyphs") },
     },
     { icon: "gearshape", label: "Settings", testID: "startSettings", dark: false, incognito: false, onPress: () => { startPressed++; } },
   );
@@ -536,6 +540,10 @@ test("all glass bar button consumers wire round={true} to PressInPlace and activ
     "../../state/tabs/hooks": { useCanReopen: () => false, useIncognito: () => false },
     "../../lib/sharedWords": { actionWords: { newTab: "New Tab", newIncognitoTab: "New Incognito Tab" } },
     "../ui/MenuTrigger": { MenuTrigger: Stub("MenuTrigger") },
+    "../browsing/ChromeGlass": { ChromeGlass: Stub("ChromeGlass") },
+    "../browsing/PlusSurface": { PlusSurface: Stub("PlusSurface") },
+    "../browsing/BarGlass": { usePlusTint: () => ({ glass: null }) },
+    "../browsing/barTint": { usePlusMenuSpace: () => null },
   };
 
   const glassCircleButtons = renderComponent(
@@ -586,7 +594,9 @@ test("all glass bar button consumers wire round={true} to PressInPlace and activ
       useBarReturn: () => ({
         centreGlass: { shown: true, shownMs: 0 },
         sidesGlass: { shown: true, shownMs: 0 },
-        ids: { anchor: "a", face: "f" },
+        plusGlass: { shown: true, shownMs: 0 },
+        plusShown: true,
+        ids: { anchor: "a", face: "f", plusAnchor: "p", plusFace: "pf" },
         leading: {},
         trailing: {},
         sidesShown: true,
@@ -596,6 +606,7 @@ test("all glass bar button consumers wire round={true} to PressInPlace and activ
         centreGlyphs: {},
       }),
     },
+    "./PlusSurface": { PlusSurface: Stub("PlusSurface"), usePlusSystemGlass: () => false },
     "./AddressFace": { AddressFace: Stub("AddressFace"), AddressLeaf: Stub("AddressLeaf"), DestinationFallbackLeaf: Stub("DestinationFallbackLeaf") },
     "./DownloadIndicator": { DownloadIndicator: Stub("DownloadIndicator") },
     "../../state/browse/destination": {
@@ -619,6 +630,7 @@ test("all glass bar button consumers wire round={true} to PressInPlace and activ
     "../ui/IncognitoSpecs": { privateMark: {} },
     "../ui/motion": { glassFadeMs: 180 },
     "./HostPill": { useFoldGlyphs: () => ({}) },
+    "./BarGlass": { BarGlass: Stub("BarGlass"), barMergeTravel: () => 0, useBarSystemGlass: () => false, usePlusTint: () => ({ glass: null }) },
     "../../state/search/searchTiming": { useGlassTrace: () => undefined },
     "./BottomBar": { TabStack: Stub("TabStack") },
     "../ui/FabricCatchUp": { FabricCatchUp: Stub("FabricCatchUp") },

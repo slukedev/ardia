@@ -29,8 +29,10 @@ type Props = {
   weight?: "regular" | "medium";
 };
 
+export const TRAY_PLACEHOLDER = "Search or enter website";
+
 const SHARED = {
-  placeholder: "Search…",
+  placeholder: TRAY_PLACEHOLDER,
   accessibilityLabel: "Search or Enter Address",
   autoCapitalize: "none",
   autoCorrect: false,

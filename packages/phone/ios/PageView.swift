@@ -252,11 +252,11 @@ final class PageView: ExpoView {
       drawnTask?.cancel()
       drawnTask = nil
       hostedWebView?.endEditing(true)
-      PhoneHandoff.withdraw(self)
+      withdrawLivePage()
       return
     }
-    guard window != nil, let page else { return }
-    if !isPrivate { PhoneHandoff.offer(page.url, title: page.title, from: self) }
+    guard window != nil, page != nil else { return }
+    offerLivePage()
     scheduleToneSample(after: .milliseconds(120))
     reportDrawnSoon()
   }
@@ -282,7 +282,7 @@ final class PageView: ExpoView {
     endPinchNow()
     if let registeredPageID, Self.hosts.object(forKey: registeredPageID as NSString) === self { Self.hosts.removeObject(forKey: registeredPageID as NSString) }
     registeredPageID = nil
-    PhoneHandoff.withdraw(self)
+    withdrawLivePage()
     if let hostedWebView, hostedWebView.superview === self { hostedWebView.removeFromSuperview() }
     hostedWebView = nil
     page = nil
@@ -387,7 +387,7 @@ final class PageView: ExpoView {
     if let passwordOffer, !passwordOffer.matches(page, in: self) { clearPasswordOffer() }
     if let session = summarySession, !session.isCurrent(for: page) { dismissSummary(animated: false) }
     if summarySession == nil, pinchIsPending, pinchNavigation != page.navigationGeneration { endPinchNow() }
-    if window != nil, !isPrivate, !parked { PhoneHandoff.offer(page.url, title: page.title, from: self) } else { PhoneHandoff.withdraw(self) }
+    offerLivePage()
     if let drawnDocument, drawnDocument != page.navigationGeneration {
       drawnSent = false
       drawnDelivered = false
@@ -541,13 +541,13 @@ final class PageView: ExpoView {
         forgetHostedWebView()
         restoreHiddenCover()
         coverHandedOver = false
-        PhoneHandoff.withdraw(self)
+        withdrawLivePage()
         endPinchNow()
       }
       return
     }
     MainActor.assumeIsolated {
-      if let page, !isPrivate, !parked { PhoneHandoff.offer(page.url, title: page.title, from: self) }
+      offerLivePage()
       if let pageID, page != nil { _ = PhonePages.shared.activate(pageID) }
       scheduleToneSample(after: .milliseconds(120))
       reportDrawnSoon()

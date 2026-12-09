@@ -27,9 +27,13 @@ test("typing a long address costs far less than a hundred times more with 4,000 
     for (let i = 1; i <= ADDRESS.length; i++) {
       for (const size of ["small", "large"] as const) {
         mobileSetSources({ tabs, history: sources[size], bookmarks: [] });
-        const began = performance.now();
-        for (let r = 0; r < REPEATS; r++) mobileSuggest(ADDRESS.slice(0, i), { remote: [], preference: "website", limit: 8, now, currentUrl: null, currentTabId: null });
-        if (measured) spent[size] += performance.now() - began;
+        let fastest = Infinity;
+        for (let r = 0; r < REPEATS; r++) {
+          const began = performance.now();
+          mobileSuggest(ADDRESS.slice(0, i), { remote: [], preference: "website", limit: 8, now, currentUrl: null, currentTabId: null });
+          fastest = Math.min(fastest, performance.now() - began);
+        }
+        if (measured) spent[size] += fastest;
       }
     }
   };

@@ -10,10 +10,13 @@ import { useSyncEnabled } from "../../state/sync/hooks";
 import { menuOpenedHaptic } from "../../state/browse/tabMenus";
 import { countUsage } from "../../state/telemetry/telemetry";
 import { noteDeckBarTop, watchDeckBar } from "../../state/toasts/store";
-import { capsule, chromeLayout, ChromeSurface, controlSize, deckChromeLayout, deckChromeMotion, FieldAccessory, font, iconRoles, iPhoneOr, PlateInk, ToggleIconButton, tabsCurve, tabsLayout, tabsMotion, useBackdropDark, useReduceMotion, type MenuItem, SystemGlyph } from "../ui";
+import { capsule, chromeLayout, controlSize, deckChromeLayout, deckChromeMotion, FieldAccessory, font, iconRoles, iPhoneOr, PlateInk, ToggleIconButton, tabsCurve, tabsLayout, tabsMotion, useBackdropDark, useReduceMotion, type MenuItem, SystemGlyph } from "../ui";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { PressedGlyph } from "../ui/PressInPlace";
 import { FabricCatchUp } from "../ui/FabricCatchUp";
+import { ChromeGlass } from "../browsing/ChromeGlass";
+import { BarGlassGroup } from "../browsing/BarGlass";
+import { TintedBar } from "../browsing/barTint";
 import { deckLook } from "./deckLook";
 import { useKeyboardTopFromBottom } from "../search/useKeyboardHeight";
 import { FadingGlyphs, GlassCircleButton, PlusMenuButton, type ChromeFade } from "./ChromeButtons";
@@ -60,13 +63,13 @@ export function IncognitoSwitch({ incognito, dark, onLongPress, screenReaderLong
       visual={diameter}
       dims="glyph"
     >
-      <ChromeSurface testID="deckBarIncognito" shape="circle" cornerRadius={capsule(diameter)} incognito={incognito} dark={dark || incognito} shown={glassShown} shownMs={glassShownMs} underlay={underlay} style={[styles.centered, size]}>
+      <ChromeGlass testID="deckBarIncognito" shape="circle" cornerRadius={capsule(diameter)} incognito={incognito} dark={dark || incognito} shown={glassShown} shownMs={glassShownMs} underlay={underlay} style={[styles.centered, size]}>
         <FadingGlyphs testID="deckBarIncognitoGlyph" pointerEvents="none" fade={glyphFade} style={[styles.centered, size]}>
           <PressedGlyph>
             <PlateInk>{(plate) => <IncognitoEyes incognito={incognito} size={Math.round((deckChromeLayout.incognitoEyes * diameter) / controlSize.bar)} color={plate.roles.label} />}</PlateInk>
           </PressedGlyph>
         </FadingGlyphs>
-      </ChromeSurface>
+      </ChromeGlass>
     </ToggleIconButton>
   );
 }
@@ -171,7 +174,7 @@ export function SearchTabsField({ search, testID = "deckSearchTabs", style, inco
   }, ["onFocus"]);
   return (
     <Pressable accessible={false} onPress={() => input.current?.focus()} style={style} collapsable={false}>
-      <ChromeSurface testID={testID} shape="capsule" cornerRadius={deckLook.fieldCorner} incognito={incognito} dark={dark} shown={glassShown} shownMs={glassShownMs} style={[styles.search, { paddingRight: text ? deckLook.clearTrail : deckChromeLayout.searchTrail }]}>
+      <ChromeGlass testID={testID} shape="capsule" cornerRadius={deckLook.fieldCorner} incognito={incognito} dark={dark} shown={glassShown} shownMs={glassShownMs} style={[styles.search, { paddingRight: text ? deckLook.clearTrail : deckChromeLayout.searchTrail }]}>
         <PlateInk>
         {(plate) => (
         <FadingGlyphs testID={`${testID}Content`} fade={glyphFade} style={styles.searchRow}>
@@ -203,7 +206,7 @@ export function SearchTabsField({ search, testID = "deckSearchTabs", style, inco
         </FadingGlyphs>
         )}
         </PlateInk>
-      </ChromeSurface>
+      </ChromeGlass>
     </Pressable>
   );
 }
@@ -330,10 +333,12 @@ export function DeckBottomBar({ searchOpener, moreOpener, spacesOpener, shown, b
     </DeckHitTarget>
   );
   return (
+    <TintedBar>
     <Animated.View pointerEvents="box-none" style={[styles.place, rest, riseStyle]}>
       {shown ? <FabricCatchUp motion={riseNow} testID="deckBarFabricCatchUp" /> : null}
       {shown && LIVE_KEYBOARD ? <LiveKeyboardTop into={keyboardTop} /> : null}
       <View ref={row} testID="deckBottomBar" onLayout={measure} pointerEvents="box-none" style={[styles.bar, { paddingLeft: span.left, paddingRight: span.right }]}>
+        <BarGlassGroup incognito={incognito} style={styles.group}>
         {strip ? null : leading}
         {spacesSlot?.anchor === "start" ? switcher : null}
         {covers ? (
@@ -345,6 +350,7 @@ export function DeckBottomBar({ searchOpener, moreOpener, spacesOpener, shown, b
         )}
         {spacesSlot?.anchor === "end" ? switcher : null}
         {strip ? null : plus}
+        </BarGlassGroup>
       </View>
       {strip ? <View testID="deckStripPlus" pointerEvents="box-none" style={[styles.strip, { left: strip.centerX - controlSize.bar / 2, top: plusTop }]}>{plus}</View> : null}
       {strip && slots ? <View testID="deckStripIncognito" pointerEvents="box-none" style={[styles.strip, { left: strip.centerX - controlSize.bar / 2, top: slots.incognito }]}>{incognitoSwitch}</View> : null}
@@ -354,6 +360,7 @@ export function DeckBottomBar({ searchOpener, moreOpener, spacesOpener, shown, b
         </View>
       ) : null}
     </Animated.View>
+    </TintedBar>
   );
 }
 
@@ -361,6 +368,7 @@ const styles = StyleSheet.create({
   place: { position: "absolute", left: 0, right: 0 },
   centered: { alignItems: "center", justifyContent: "center" },
   bar: { height: controlSize.bar, flexDirection: "row", alignItems: "center", gap: deckChromeLayout.barGap },
+  group: { flex: 1, height: controlSize.bar, flexDirection: "row", alignItems: "center", gap: deckChromeLayout.barGap },
   strip: { position: "absolute", width: controlSize.bar, height: controlSize.bar },
   searchHit: { flex: 1, height: controlSize.bar },
   circleHit: { width: controlSize.bar, height: controlSize.bar },

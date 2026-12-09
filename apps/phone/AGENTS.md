@@ -36,6 +36,9 @@ On iPhone, missing on Android:
 | Grid tiles zoom open into the page and the page zooms back into its tile | the grid cuts to the page and back (`tabSwitchCuts()`), like the Android stack |
 | Grid tiles reorder by dragging, and drag out to other apps as links | grid order follows tab position, with no drag; long press opens the menu |
 | Share sheet sends to a chosen Space on a chosen Mac (Spaces by recent use, search, Mac title menu, Add to iPhone), and a send that can't go is reported once | `ShareSends.Pending` carries a Space id, but Android has no snapshot of the Mac's Spaces, so the sheet has no Space list and sends to the selected Space; no Add to iPhone; `ShareResumeWorker` drops a send after 24 h without telling |
+| Search opened with + grows out of the + button and folds back into it on every cancel, reopening from wherever the fold is | the same unanchored open; the + only lifts on touch-down. The shape can ship in Reanimated in `TrayLayer` (a childless glass backdrop springing `left`, `top`, `width`, `height` and `borderRadius` from the measured + to the panel), no Kotlin |
+| The search field's Incognito eyes close with a blink when Incognito turns on and open again when it turns off, with a light haptic as they close | `IncognitoMark` swaps to its closed state with no animation and no haptic. An AnimatedVectorDrawable from the open to the closed mark would match |
+| Bar Tint: Whole Bar, New Tab Button or None decides which bar controls take the Space's color | the drawn glass bar (and the deck bar) keeps the Space tint on the address, tabs and deck controls whatever the choice; only None clears it from +. The rule is `barTintFor` in `barGlassRules.ts`: pass its `glass` (null when untinted) as `glassTint` in `BarGlass` and `ChromeGlass` on the drawn path |
 
 On Android, missing on iPhone:
 

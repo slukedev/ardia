@@ -12,8 +12,9 @@ import { menuOpenedHaptic } from "../../state/browse/tabMenus";
 import { display } from "../../state/search/omnibox";
 import type { BrowserTab } from "../../state/tabs/tabModels";
 import { isUnseenReceived } from "../../lib/tabFace";
-import { capsule, ChromeSurface, controlSize, FadeView, font, shadowCss, smoothCorners, stroke, PlateSymbol, TabFace, Tappable, tabsMotion, usePressStyle, useBackdropDark, useTheme } from "../ui";
+import { capsule, controlSize, FadeView, font, shadowCss, smoothCorners, stroke, PlateSymbol, TabFace, Tappable, tabsMotion, usePressStyle, useBackdropDark, useTheme } from "../ui";
 import { CardIcon, CardMenu, deckHeaderTitle, ReceivedBadge, type CardDrag, type Reads } from "./DeckCard";
+import { ChromeGlass } from "../browsing/ChromeGlass";
 import { CLOSE_TAB, tabCardAccess, tabCardTitle, tabCardTitleText } from "./tabCard";
 import { nativeMenus } from "../ui/MenuTrigger";
 import { spring } from "../ui/motion";
@@ -426,9 +427,9 @@ const TabGridTile = memo(function TabGridTile({ tab, selected, index, metrics, c
           )}
         </CardMenu>
         <Tappable testID="tabGridClose" kind="icon" label={CLOSE_TAB} onPress={leaveNow} style={[styles.closeSlot, { top: closeAt, right: closeAt }]}>
-          <ChromeSurface testID="tabGridClosePlate" shape="circle" cornerRadius={CLOSE_CORNER} dark={deckDark} style={styles.closePlate}>
+          <ChromeGlass testID="tabGridClosePlate" shape="circle" cornerRadius={CLOSE_CORNER} dark={deckDark} style={styles.closePlate}>
             <PlateSymbol name="xmark" size={tabGridLayout.closeGlyph} role="secondaryLabel" />
-          </ChromeSurface>
+          </ChromeGlass>
         </Tappable>
         </View>
       </Animated.View>
