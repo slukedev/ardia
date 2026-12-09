@@ -3,7 +3,8 @@ import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { measuredOr, useRootSize } from "../../state/app/rootSize";
-import { openArchive, openSpaces, showDeck } from "../../state/browse/store";
+import { newTabFromStartPlus, openArchive, openSpaces, showDeck } from "../../state/browse/store";
+import { reportBarPill, START_PLUS_MORPH_IDS } from "../../state/search/stageBar";
 import { useSearchOpen } from "../../state/search/hooks";
 import { openSettings } from "../../state/settings/hooks";
 import { useSyncEnabled } from "../../state/sync/hooks";
@@ -58,9 +59,13 @@ export function StartPage() {
       place={strip ? { bottom: height - barTop - strip.plus - DUO_BAR.button, ...besideStrip(strip, width, tabsLayout.menuWidth, space.l) } : { bottom: height - barTop + space.s, left: plusMenuLeft, width: tabsLayout.menuWidth }}
       drawn={strip !== null}
       menusShown={!trayUp}
+      morphIds={strip ? undefined : START_PLUS_MORPH_IDS}
+      onPlus={newTabFromStartPlus}
       {...fade}
     />
   );
+  const stripped = strip !== null;
+  useEffect(() => (stripped ? undefined : reportBarPill()), [stripped]);
   return (
     <UntintedBar>
     <View testID="startPage" style={StyleSheet.absoluteFill}>

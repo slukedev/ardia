@@ -271,6 +271,7 @@ final class StageMorph {
   }
 
   func handOff() {
+    view.returnBorrowed()
     let fade = Self.run(Motion.stageHandOff) { [view] in view.alpha = 0 }
     fade.addCompletion { [weak self] _ in self?.remove() }
   }
@@ -327,7 +328,8 @@ final class StageMorphView: UIView {
   fileprivate let tint = UIView()
   fileprivate let contents = UIView()
   fileprivate let faceSlot = UIView()
-  private let surface: UIView
+  private var surface: UIView
+  private weak var lender: SystemGlassView?
   private let classicFill: UIColor?
   private let cardSize: CGSize
   private let fieldCenter: CGFloat
@@ -402,7 +404,39 @@ final class StageMorphView: UIView {
     faceSlot.addSubview(face)
   }
 
-  func hideFace() { faceSlot.alpha = 0 }
+  func hideFace() {
+    faceSlot.alpha = 0
+    if lender != nil { (surface as? UIVisualEffectView)?.contentView.alpha = 0 }
+  }
+
+  var isBorrowing: Bool { lender != nil }
+
+  func borrow(from glass: SystemGlassView) {
+    guard lender == nil, surface is UIVisualEffectView, (surface as? UIVisualEffectView)?.effect is UIGlassEffect, let lent = glass.lendGlass() else { return }
+    UIView.performWithoutAnimation {
+      lent.contentView.alpha = 0
+      insertSubview(lent, aboveSubview: surface)
+      surface.removeFromSuperview()
+      surface = lent
+      lender = glass
+      shape(to: frame, radius: radius)
+    }
+  }
+
+  func returnBorrowed() {
+    guard let lender else { return }
+    self.lender = nil
+    let own = UIVisualEffectView(effect: nil)
+    own.isHidden = true
+    insertSubview(own, aboveSubview: surface)
+    surface = own
+    lender.takeGlassBack()
+  }
+
+  override func willMove(toSuperview newSuperview: UIView?) {
+    super.willMove(toSuperview: newSuperview)
+    if newSuperview == nil { returnBorrowed() }
+  }
 
   func tintGlass(_ color: UIColor?) {
     guard let glass = surface as? UIVisualEffectView, let shown = glass.effect as? UIGlassEffect, shown.tintColor != color else { return }

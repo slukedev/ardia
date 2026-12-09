@@ -34,6 +34,7 @@ final class SystemGlassView: ExpoView {
   private var toldInkDark: Bool?
   private var held: (frame: CGRect, radius: CGFloat)?
   private var emerging: UIViewPropertyAnimator?
+  private(set) var isLent = false
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -72,7 +73,7 @@ final class SystemGlassView: ExpoView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    guard emerging == nil, held == nil else { return }
+    guard emerging == nil, held == nil, !isLent else { return }
     UIView.performWithoutAnimation {
       glass.frame = bounds
       glass.cornerConfiguration = shape.corners(height: bounds.height)
@@ -86,7 +87,7 @@ final class SystemGlassView: ExpoView {
       UIView.performWithoutAnimation { glass.effect = shown ? makeEffect() : nil }
       return
     }
-    guard window != nil else {
+    guard window != nil, !isLent else {
       materializesOnWindow = true
       return
     }
@@ -96,7 +97,7 @@ final class SystemGlassView: ExpoView {
   override func didMoveToWindow() {
     super.didMoveToWindow()
     if window != nil { tellInk() }
-    guard window != nil, materializesOnWindow else { return }
+    guard window != nil, materializesOnWindow, !isLent else { return }
     materializesOnWindow = false
     materialize()
   }
@@ -107,6 +108,7 @@ final class SystemGlassView: ExpoView {
   }
 
   func hold(at frame: CGRect, radius: CGFloat) {
+    guard !isLent else { return }
     emerging?.stopAnimation(true)
     emerging = nil
     held = (frame, radius)
@@ -117,7 +119,7 @@ final class SystemGlassView: ExpoView {
   }
 
   func emerge(on timing: Spring) {
-    guard held != nil else { return }
+    guard held != nil, !isLent else { return }
     held = nil
     let target = bounds
     let corners = shape.corners(height: target.height)
@@ -141,7 +143,34 @@ final class SystemGlassView: ExpoView {
     setNeedsLayout()
   }
 
+  func lendGlass() -> UIVisualEffectView? {
+    guard !isLent, effectShown, !backdrop, glass.effect is UIGlassEffect else { return nil }
+    emerging?.stopAnimation(true)
+    emerging = nil
+    held = nil
+    isLent = true
+    return glass
+  }
+
+  func takeGlassBack() {
+    guard isLent else { return }
+    isLent = false
+    materializesOnWindow = false
+    UIView.performWithoutAnimation {
+      glass.layer.removeAllAnimations()
+      glass.transform = .identity
+      glass.alpha = 1
+      glass.contentView.alpha = 1
+      insertSubview(glass, at: 0)
+      glass.effect = effectShown ? makeEffect() : nil
+      glass.frame = bounds
+      glass.cornerConfiguration = shape.corners(height: bounds.height)
+    }
+    restyle()
+  }
+
   private func restyle() {
+    guard !isLent else { return }
     glass.overrideUserInterfaceStyle = incognito ? .dark : .unspecified
     glass.isUserInteractionEnabled = interactive
     guard effectShown else { return }

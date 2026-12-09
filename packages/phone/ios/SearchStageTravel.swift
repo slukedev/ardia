@@ -51,6 +51,7 @@ extension SearchStageView {
       let start = convert(anchor.frame, from: nil)
       let pieces = renderPieces(of: anchor)
       startLead(from: start, radius: corners.anchor(height: start.height), tint: anchorTint, rest: pieces.rest, words: pieces.words)
+      if let glass = anchorGlass { lead?.borrowGlass(from: glass) }
     }
     if PhoneTestBuild.isOn { NSLog("PAGELAB time stage lead %.0f", Date().timeIntervalSince1970 * 1000) }
   }
@@ -72,10 +73,12 @@ extension SearchStageView {
 
   static let barRiseWidthShare: CGFloat = 0.6
 
-  var anchorTint: UIColor? {
+  var anchorGlass: SystemGlassView? {
     guard let id = anchorNativeId, let root = window, let view = Self.find(nativeId: id, in: root) else { return nil }
-    return view.firstSystemGlass()?.tint
+    return view.firstSystemGlass()
   }
+
+  var anchorTint: UIColor? { anchorGlass?.tint }
 
   func dropMorphKeepingLead() {
     cancelPendingFlight()

@@ -118,6 +118,7 @@ final class StageLead: UIView {
 
   func handOff(wordsFade: ArdiaDesign.MotionCurve, then done: @escaping () -> Void) {
     UIView.performWithoutAnimation { shape.isHidden = true }
+    shape.returnBorrowed()
     guard let words else {
       end()
       done()
@@ -131,7 +132,12 @@ final class StageLead: UIView {
     fade.startAnimation()
   }
 
+  func borrowGlass(from glass: SystemGlassView) {
+    shape.borrow(from: glass)
+  }
+
   func end() {
+    shape.returnBorrowed()
     growth?.stopAnimation(true)
     aim?.stopAnimation(true)
     restFade?.stopAnimation(true)

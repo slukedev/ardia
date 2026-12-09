@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BACKDROP_TAP_SLOP, backdropTapCloses, barCentreShown, SEARCH_ANCHOR_ID, SEARCH_FACE_ID, SEARCH_PLUS_ANCHOR_ID, SEARCH_PLUS_FACE_ID, stageAnchorIds, stageExit } from "./stageBar.ts";
+import { BACKDROP_TAP_SLOP, backdropTapCloses, barCentreShown, SEARCH_ANCHOR_ID, SEARCH_FACE_ID, SEARCH_PLUS_ANCHOR_ID, SEARCH_PLUS_FACE_ID, SEARCH_START_PLUS_ANCHOR_ID, SEARCH_START_PLUS_FACE_ID, stageAnchorIds, stageExit, START_PLUS_MORPH_IDS } from "./stageBar.ts";
 
 test("a tap on the backdrop closes search, and a drag past the slop does not", () => {
   assert.equal(backdropTapCloses(0), true);
@@ -16,6 +16,12 @@ test("a backdrop tap with typed text cancels and folds back into its control", (
 test("each open grows out of, and folds back into, the control that opened it", () => {
   assert.deepEqual(stageAnchorIds("plus"), { anchor: SEARCH_PLUS_ANCHOR_ID, face: SEARCH_PLUS_FACE_ID });
   assert.deepEqual(stageAnchorIds("address"), { anchor: SEARCH_ANCHOR_ID, face: SEARCH_FACE_ID });
+  assert.deepEqual(stageAnchorIds("startPlus"), { anchor: SEARCH_START_PLUS_ANCHOR_ID, face: SEARCH_START_PLUS_FACE_ID });
+});
+
+test("the start page + carries its own ids, so it never collides with the page bar's +", () => {
+  assert.deepEqual(START_PLUS_MORPH_IDS, stageAnchorIds("startPlus"));
+  assert.notEqual(START_PLUS_MORPH_IDS.anchor, stageAnchorIds("plus").anchor);
 });
 
 test("the anchor stays hidden while its panel is up and while it folds back in", () => {

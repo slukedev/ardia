@@ -5,6 +5,8 @@ export const SEARCH_ANCHOR_ID = "searchStageAnchor";
 export const SEARCH_FACE_ID = "searchStageFace";
 export const SEARCH_PLUS_ANCHOR_ID = "searchStagePlus";
 export const SEARCH_PLUS_FACE_ID = "searchStagePlusFace";
+export const SEARCH_START_PLUS_ANCHOR_ID = "searchStageStartPlus";
+export const SEARCH_START_PLUS_FACE_ID = "searchStageStartPlusFace";
 export const SEARCH_FIELD_ID = "searchStageField";
 export const SEARCH_REVEAL_ID = "searchStageReveal";
 export const SEARCH_ROWS_REVEAL_ID = "searchStageRowsReveal";
@@ -21,7 +23,15 @@ export function reportBarPill(): () => void {
   return () => useStageBar.setState((state) => ({ pills: Math.max(state.pills - 1, 0) }));
 }
 
-export const stageAnchorIds = (from: SearchFrom) => (from === "plus" ? { anchor: SEARCH_PLUS_ANCHOR_ID, face: SEARCH_PLUS_FACE_ID } : { anchor: SEARCH_ANCHOR_ID, face: SEARCH_FACE_ID });
+const STAGE_ANCHOR_IDS: Record<SearchFrom, { anchor: string; face: string }> = {
+  address: { anchor: SEARCH_ANCHOR_ID, face: SEARCH_FACE_ID },
+  plus: { anchor: SEARCH_PLUS_ANCHOR_ID, face: SEARCH_PLUS_FACE_ID },
+  startPlus: { anchor: SEARCH_START_PLUS_ANCHOR_ID, face: SEARCH_START_PLUS_FACE_ID },
+};
+
+export const stageAnchorIds = (from: SearchFrom) => STAGE_ANCHOR_IDS[from];
+
+export const START_PLUS_MORPH_IDS = STAGE_ANCHOR_IDS.startPlus;
 
 export const searchLandsInBar = (ending: SearchEnding, morphs: boolean) => ending === "cancelled" && morphs;
 
