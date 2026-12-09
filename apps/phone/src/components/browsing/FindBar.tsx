@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
-import Animated, { Easing, FadeIn, useAnimatedKeyboard, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, ReduceMotion, useAnimatedKeyboard, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { closeFind, findNext, findPrevious, typeFind } from "../../state/page/actions";
 import { useFindQuery, useFindResult } from "../../state/page/hooks";
@@ -38,7 +38,7 @@ export function FindBar({ tabId }: { tabId: string }) {
   const count = findCount(result, query);
   const matches = findHasMatches(result, query);
   return (
-    <Animated.View entering={reduced ? FadeIn.duration(findBarEntrance.ms) : riseIn} style={[styles.bar, { bottom: 0, paddingBottom: bottomInset, backgroundColor: theme.canvas }, ride]}>
+    <Animated.View entering={reduced ? FadeIn.duration(findBarEntrance.ms).reduceMotion(ReduceMotion.Never) : riseIn} style={[styles.bar, { bottom: 0, paddingBottom: bottomInset, backgroundColor: theme.canvas }, ride]}>
       <View style={[styles.divider, { backgroundColor: theme.separator }]} />
       <View style={styles.row}>
         <View style={[styles.field, { backgroundColor: theme.fieldFill, borderColor: theme.fieldStroke, borderRadius: controlRadius(FIELD_HEIGHT) }, smoothCorners]}>
