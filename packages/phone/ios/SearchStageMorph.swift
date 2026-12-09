@@ -121,6 +121,7 @@ extension SearchStageView {
     if lead?.wordsText != nil { field.holdSelection() }
     field.focus()
     focusPending = false
+    aimLeadWords()
     if PhoneTestBuild.isOn { NSLog("PAGELAB time stage focused %.0f", Date().timeIntervalSince1970 * 1000) }
   }
 
