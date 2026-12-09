@@ -349,7 +349,13 @@ minutes, and a flush after the app leaves the screen) runs it without React Nati
 - **Sync's writes to the phone's data.** Tabs a Mac sent and history a Mac removed go to an inbox file next to
   the sync state (`noBackupFilesDir/PhoneSync`), written whole and renamed into place, until the app applies
   them to its store (`sync.inbox()`, `sync.inboxApplied(ids)`, the `sync.inbox` event). Visits waiting to be
-  removed are left out of what sync reads, so they never go back to the Mac.
+  removed are left out of what sync reads, so they never go back to the Mac. On iPhone the inbox is read and
+  acknowledged on the module's queue, never the main thread, and remembers the last 1,000 applied keys as an ordered
+  set.
+- **Sync reads `browser.db` off the main thread.** Each iPhone cycle opens its own read-only connection inside one
+  `@concurrent` call (`PhoneBrowsingSource.read`), so the snapshot transaction never spans an `await`. The busy
+  timeout is 250 ms; a busy or locked database skips the pass without stalling sync, and the pass is tried again
+  after 2 s, up to three times.
 - **One SQLite engine for `browser.db`.** expo-sqlite bundles its own SQLite (`exsqlite3_*`) and the app's JS keeps
   `browser.db` open through it, so native code reads the file through that same engine: on iPhone
   `SQLiteEngine.expoSQLite` (sync's `PhoneBrowsingSource`, Spotlight and Shortcuts' `TabRecords`), on Android
@@ -7137,7 +7143,8 @@ active and resigns. Keys, the phrase's entropy and sealed bytes stay in Swift; o
   `Library/Application Support/SQLite/browser.db` read-only, one connection and one read transaction per cycle, with a busy timeout;
   the same rules as Android (open web tabs, 30 newest per profile, visits by page and profile, a missing file is an
   empty phone, a newer `user_version` fails the cycle). When the `-wal` and `-shm` files are gone it opens
-  read-write with `query_only` on, since a read-only open can't start then. SyncService calls it on the main actor.
+  read-write with `query_only` on, since a read-only open can't start then. SyncService awaits it; the read runs
+  off the main actor.
 - **Sync's writes.** The inbox is `Application Support/PhoneSync/inbox.json` (excluded from backup), in Android's
   format and with its rules: replays add nothing, removals are merged and never dropped, an unreadable file is set
   aside, the next write refused and `inboxProblem` set.
@@ -7145,7 +7152,33 @@ active and resigns. Keys, the phrase's entropy and sealed bytes stay in Swift; o
   written `Application Support/PhoneSync/legacy-imported.json`, the source refuses to read and no cycle runs, in
   the foreground or in the background task; status says it is waiting. `legacy.imported()` reads the marker.
 - **Widgets.** The host writes the Mac tabs widget's app-group snapshot with ArdiaDesign's `WidgetExporter`, the
-  SwiftUI app's code, whenever the synced view changes.
+  SwiftUI app's code, whenever the synced view changes. The snapshot also lists every Space (id, name, color,
+  icon, default, the phone's selected one) with the Macs that receive tabs in it, and those Macs with when they were
+  last seen, for the share sheet. Every field is optional, so an older extension still reads it; readers drop a file
+  over 512 KiB and clean names, ids and colors (`SystemSnapshot.sanitized`). A test build in demo mode exports the
+  demo's snapshot too, so the share sheet can be seen without a Mac.
+- **Pages shared to a Mac.** The share extension can't send: the sync key and folder belong to the app. It writes one
+  file per send, `System/Inbox/<id>.json` in the app group (url, title, Mac, Space), and posts the Darwin
+  notification `com.ardia.browser.ios.share-outbox`. The app sends the outbox (`ShareOutbox`) when it becomes active,
+  when that notification arrives while it runs, after the background refresh's cycle, and from a background
+  processing task that waits for the network (`com.ardia.browser.ios.share-outbox`, submitted on resign while sends
+  wait). The file's id is the engine's send key, so a retry after a crash or a kill never adds a second tab, and the
+  file goes only once the engine took it. A Space the Mac no longer receives falls back to that Mac's first Space.
+  Sync off, a Mac that left sync, three failed sends, an item older than 7 days and a link that isn't a web page
+  are each reported once: a toast when Ardia is in front, otherwise a notification when the person allowed them.
+- **The share sheet.** `ShareViewController` hosts `ShareSheetView` in the system's own share sheet (drag to dismiss;
+  no full-screen key, which hid the extension from Safari's share sheet). `ShareInput` reads the shared items off
+  the main actor with a 3 s deadline and size caps; Safari's `SharePage.js` preprocessing adds the page's title.
+  One web link shows the page and the Mac's Spaces (most recently used first, then the selected one, searchable past
+  8; the title is the Mac and a title menu when there are several); cards and the favicon keep concentric corners
+  with 16 pt insets and gaps; several links ask which one; `javascript:`, `file:` and `data:` are refused. A tap writes the outbox file,
+  shows a check with the success haptic in the same state change and closes 0.6 s later; the same page to the same
+  Space within 10 s is one send (`System/share-recents.json`). Add to iPhone writes an `.add` inbox item that the
+  app opens behind the front tab in the chosen Space. Open in Ardia writes an `.open` item first, then asks the
+  system to open `ardia://open` through the responder chain: share extensions have no supported way to open their
+  app (`NSExtensionContext.open` is for Today and iMessage extensions), so the item makes it open on the next
+  launch when that fails, and the app drops a second open of the same page within 10 s.
+  Only the expired and unsupported items are removed; the rest keep trying.
 - **Test build.** `ARDIA_TEST_BUILD=YES` on the xcodebuild line sets `ArdiaTestBuild` in Info.plist and
   `EXPO_PUBLIC_ARDIA_LAB=true` in the JS bundle phase; it is `NO` in the project, so a store build has no lab, no
   demo and no logging hooks. In a test build, `-ArdiaSyncDemo YES` swaps in `SyncService.demo` unless sync is set up,

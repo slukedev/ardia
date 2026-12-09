@@ -20,7 +20,9 @@
     "plugin-extension": "a plugin's bundled Chrome extension or its synthesized page-script extension, connecting to the plugin over the loopback bridge; its content scripts run beside pages a site controls",
     "vault-client": "any client on the internet reaching the Cloud Vault service, which writes its own headers, forwarded hops and request bodies",
     "phone-other-app": "another app or a web page on the phone, through an opened link (ardia:// or http(s)), the share sheet, a Siri or Shortcuts intent, Handoff or a Spotlight result",
-    "phone-app-group": "files in Ardia's app group container on iPhone, written by the app and its extensions (widgets, Share, Open in Ardia) and read by the others"
+    "phone-app-group": "a file in the iPhone app group container (group.com.ardia.browser.ios) that Ardia's share extension, Open in Ardia action, widgets or app wrote, which any of those processes, an older build of them, or someone with the device's files could leave malformed",
+    "phone-darwin-notify": "a Darwin notification on iPhone, which any process on the device can post by name and which carries no payload",
+    "phone-share-input": "the items another iPhone app hands Ardia's share extension or Open in Ardia action: URLs, text and, from Safari, the page's own URL and title read by the extension's preprocessing script"
   },
   "customEvents": {
     "ardia:media-element": "Page-world shim names a media element for the isolated world to track; only an HTMLMediaElement is taken, and only its own playback state is read",
@@ -3405,7 +3407,7 @@
       "detected": false,
       "guard": "the Share and Open in Ardia extensions take only an http(s) URL, or the first http(s) link found in shared text; Android's share target takes the first http(s) link in at most 64 KiB of EXTRA_TEXT. What they hand the app goes through the app group inbox or a link and the guards below",
       "checks": [
-        "packages/phone/ios/ArdiaKit/Sources/ArdiaDesign/SystemExtensionSupport.swift#firstLink",
+        "packages/phone/ios/ArdiaKit/Sources/ArdiaDesign/SharedLink.swift#public static func check",
         "packages/phone/android/src/main/java/com/ardia/phone/PhoneSystemLinks.kt#sharedLink"
       ]
     },
@@ -3450,6 +3452,54 @@
         "packages/phone/ios/PhoneSync/Sources/PhoneSync/PhoneBrowsingSource.swift#isSyncable",
         "apps/phone/src/state/store/browserDatabase.ts#LONGEST_TITLE"
       ]
+    },
+    {
+      "id": "phone-share:outbox",
+      "source": "phone-app-group",
+      "guard": "The app reads System/Inbox/<uuid>.json only when the file name is a UUID that matches the decoded id, the file is at most 64 KiB and decodes as SystemInboxItem; anything else is deleted unread (SystemStore.pendingInbox). Writers go through SystemStore.enqueue, which keeps only http and https links with a host, at most 32 KiB, with user and password stripped (SharedLink.check), titles cut to 300 characters with control characters removed, device and Space ids of at most 128 ASCII characters without slashes, and at most 100 items; files are written atomically with completeUntilFirstUserAuthentication protection. Before sending, the app checks the link again (ShareDelivery.decide), sends only to a Mac and Space the current sync view says receives tabs (falling back to that Mac's first Space), and uses the item id as the engine's idempotency key so a retry never adds a second tab. An item is removed only after the engine accepted it, or after one notice when it expired (7 days) or its link is unsupported.",
+      "checks": [
+        "packages/phone/ios/ArdiaKit/Sources/ArdiaDesign/SystemShared.swift#public func pendingInbox",
+        "packages/phone/ios/ArdiaKit/Sources/ArdiaDesign/SystemShared.swift#static func validated",
+        "packages/phone/ios/ArdiaKit/Sources/ArdiaDesign/SharedLink.swift#public static func check",
+        "packages/phone/ios/ArdiaKit/Sources/ArdiaDesign/ShareDelivery.swift#public static func decide",
+        "packages/phone/ios/ArdiaKit/Tests/ArdiaDesignTests/SystemSharedTests.swift#the inbox refuses anything that is not a web page",
+        "packages/phone/ios/ArdiaKit/Tests/ArdiaDesignTests/SystemSharedTests.swift#a full inbox refuses new items and garbage files are cleared"
+      ],
+      "detected": false
+    },
+    {
+      "id": "phone-share:snapshot",
+      "source": "phone-app-group",
+      "guard": "The share extension and widgets read System/snapshot.json only when it is at most 512 KiB, decodes with version 1 and every newer field optional; SystemSnapshot.sanitized keeps at most 8 Macs and 64 Spaces with unique ids of at most 128 ASCII characters without slashes, names cut to 64 characters with control characters removed, colors only as #RRGGBB or a short letter name, gradients only as #RRGGBB, and a Space's receivers only among the listed Macs. Anything else reads as an empty snapshot.",
+      "checks": [
+        "packages/phone/ios/ArdiaKit/Sources/ArdiaDesign/SystemShared.swift#public func loadSnapshot",
+        "packages/phone/ios/ArdiaKit/Sources/ArdiaDesign/SystemShared.swift#public func sanitized",
+        "packages/phone/ios/ArdiaKit/Sources/ArdiaDesign/SystemSpaces.swift#func sanitized(knownMacs",
+        "packages/phone/ios/ArdiaKit/Tests/ArdiaDesignTests/SystemSharedTests.swift#a snapshot with Spaces round-trips and hostile fields are cleaned on read"
+      ],
+      "detected": false
+    },
+    {
+      "id": "phone-share:outboxSignal",
+      "source": "phone-darwin-notify",
+      "guard": "The app observes com.ardia.browser.ios.share-outbox only to start a drain of its own app group outbox on the main actor; the notification carries nothing, a drain already running absorbs repeats, and every item is checked as in phone-share:outbox, so a stray or repeated post can at most make the app look at its own files again.",
+      "checks": [
+        "packages/phone/ios/ShareOutbox.swift#func observeSignal",
+        "packages/phone/ios/ShareOutbox.swift#func drain"
+      ],
+      "detected": false
+    },
+    {
+      "id": "phone-share:input",
+      "source": "phone-share-input",
+      "guard": "ShareInput reads at most 16 attachments off the main actor and stops waiting after 3 seconds, so a provider that never answers can't hold the sheet. Text over 1 MiB is dropped and only its first 64 KiB is searched for links; the preprocessing result is used only when its URL is a string of at most 32 KiB. Every link goes through SharedLink.check (http or https with a host, user and password stripped); javascript:, file: and data: links are refused by name and nothing is opened or sent for them. Several links ask the user to pick one of at most 10; titles are cut to 300 characters with control characters removed. The favicon shown is only Ardia's own cached file, at most 512 KiB, downsampled to 120 px without caching the full image.",
+      "checks": [
+        "packages/phone/ios/ArdiaKit/Sources/ArdiaDesign/ShareInput.swift#public static func resolve",
+        "packages/phone/ios/ArdiaKit/Sources/ArdiaDesign/ShareInput.swift#static func load",
+        "packages/phone/ios/ArdiaKit/Tests/ArdiaDesignTests/ShareSheetTests.swift#script, file and data links are refused by name",
+        "packages/phone/ios/ArdiaKit/Tests/ArdiaDesignTests/ShareSheetTests.swift#a provider that never answers can't hold the sheet past the deadline"
+      ],
+      "detected": false
     }
   ]
 }

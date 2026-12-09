@@ -35,6 +35,7 @@ On iPhone, missing on Android:
 | Site Settings in the page menu is a pushed page in the sheet's own navigation stack, with a system back button and an edge swipe back | the menu sheet swaps to the site page in place under a drawn header with a Back button (`MaterialPageMenu.tsx`); no Compose navigation and no predictive back animation between the two |
 | Grid tiles zoom open into the page and the page zooms back into its tile | the grid cuts to the page and back (`tabSwitchCuts()`), like the Android stack |
 | Grid tiles reorder by dragging, and drag out to other apps as links | grid order follows tab position, with no drag; long press opens the menu |
+| Share sheet sends to a chosen Space on a chosen Mac (Spaces by recent use, search, Mac title menu, Add to iPhone), and a send that can't go is reported once | `ShareSends.Pending` carries a Space id, but Android has no snapshot of the Mac's Spaces, so the sheet has no Space list and sends to the selected Space; no Add to iPhone; `ShareResumeWorker` drops a send after 24 h without telling |
 
 On Android, missing on iPhone:
 
