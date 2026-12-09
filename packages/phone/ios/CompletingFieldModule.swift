@@ -25,6 +25,10 @@ final class CompletingFieldView: ExpoView {
   }
 
   let field = CompletingTextField()
+  private var caretHidden = false
+  var restingTint: UIColor? {
+    didSet { if !caretHidden { field.tintColor = restingTint } }
+  }
   let editing = CompletingFieldEditing()
   private var eventCount = 0
   private var focusedOnce = false
@@ -58,6 +62,7 @@ final class CompletingFieldView: ExpoView {
     editing.onFocusChange = { [weak self] focused in
       guard let self else { return }
       self.field.wantsFocus = false
+      if !focused { self.showCaret() }
       self.onFocusChange(["focused": focused])
     }
     field.onSuffixChange = { [weak self] suffix in self?.onSuffixChange(["suffix": suffix]) }
@@ -95,6 +100,8 @@ final class CompletingFieldView: ExpoView {
   @MainActor
   func holdSelection() {
     editing.holdsSelection = true
+    caretHidden = true
+    field.tintColor = .clear
   }
 
   @MainActor
@@ -105,7 +112,22 @@ final class CompletingFieldView: ExpoView {
 
   @MainActor
   func releaseSelection() {
+    showCaret()
     editing.releaseSelection(in: field)
+  }
+
+  @MainActor
+  func hideCaret() {
+    caretHidden = true
+    field.tintColor = .clear
+    field.caretAtStart()
+  }
+
+  @MainActor
+  private func showCaret() {
+    guard caretHidden else { return }
+    caretHidden = false
+    field.tintColor = restingTint
   }
 
   @MainActor
@@ -188,7 +210,7 @@ public final class CompletingFieldModule: Module {
         MainActor.assumeIsolated {
           let highlight = color ?? UIColor.systemBlue.withAlphaComponent(0.3)
           view.field.completionColor = highlight
-          view.field.tintColor = highlight.withAlphaComponent(1)
+          view.restingTint = highlight.withAlphaComponent(1)
         }
       }
 

@@ -23,6 +23,7 @@ struct StageWordsLanding {
   var leading: CGFloat
   var midY: CGFloat
   var pointSize: CGFloat
+  var picture: StageAddressPicture?
 }
 
 final class StageLead: UIView {
@@ -38,6 +39,7 @@ final class StageLead: UIView {
   private(set) var target: CGRect
   private var targetRadius: CGFloat
   private(set) var aimed = false
+  private var address: StageAddressText?
 
   static let restFade = ArdiaDesign.MotionCurve.easeOut(duration: 0.12)
   static let travel = Motion.stageDeepen
@@ -100,13 +102,27 @@ final class StageLead: UIView {
   }
 
   func aimWords(at landing: StageWordsLanding) {
-    guard let words, wordsSize > 0, !aimed else { return }
+    guard let words, wordsSize > 0, landing.pointSize > 0, !aimed else { return }
     aimed = true
-    let scale = landing.pointSize / wordsSize
+    let address = landing.picture.map(StageAddressText.init(picture:))
+    if let address {
+      let shown = words.layer.presentation() ?? words.layer
+      let scale = shown.affineTransform().a * wordsSize / landing.pointSize
+      UIView.performWithoutAnimation {
+        address.layer.position = shown.position
+        address.transform = CGAffineTransform(scaleX: scale, y: scale)
+        insertSubview(address, aboveSubview: words)
+        words.isHidden = true
+      }
+      self.address = address
+    }
+    let moving: UIView = address ?? words
+    let scale = address == nil ? landing.pointSize / wordsSize : 1
     let aim = UIViewPropertyAnimator(duration: 0, timingParameters: Self.travel.stageTimingParameters)
     aim.addAnimations {
-      words.layer.position = CGPoint(x: landing.leading, y: landing.midY)
-      words.transform = CGAffineTransform(scaleX: scale, y: scale)
+      moving.layer.position = CGPoint(x: landing.leading, y: landing.midY)
+      moving.transform = CGAffineTransform(scaleX: scale, y: scale)
+      address?.widen()
     }
     aim.startAnimation()
     self.aim = aim
@@ -135,8 +151,17 @@ final class StageLead: UIView {
     growth?.isRunning != true && abs(shownHeight - rest.height) < within && abs(transform.ty - (rest.midY - start.midY)) < within
   }
 
-  func handOff(wordsFade: ArdiaDesign.MotionCurve, then done: @escaping () -> Void) {
+  func handOff(wordsFade: ArdiaDesign.MotionCurve, after fadeSeconds: TimeInterval, field: UITextField?, then done: @escaping () -> Void) {
     UIView.performWithoutAnimation { shape.isHidden = true }
+    if address != nil, let field {
+      UIView.performWithoutAnimation { field.alpha = 0 }
+      DispatchQueue.main.asyncAfter(deadline: .now() + fadeSeconds) { [weak self] in
+        UIView.performWithoutAnimation { field.alpha = 1 }
+        self?.end()
+        done()
+      }
+      return
+    }
     guard let words else {
       end()
       done()

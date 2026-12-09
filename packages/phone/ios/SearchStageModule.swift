@@ -66,6 +66,10 @@ final class SearchStageView: ExpoView {
   var hasRevealed = false
   private var reportedLift: (lift: CGFloat, up: Bool, predicted: Bool)?
   var face: StageFace?
+  var addressWords: StageWords?
+  var addressRest: StageFace?
+  var addressAnchorOrigin = CGPoint.zero
+  var closingAddress: StageAddressText?
   var emergence: StageEmergence?
   var morph: StageMorph?
   var fadingMorph: StageMorph?
@@ -134,6 +138,8 @@ final class SearchStageView: ExpoView {
 
   private func tearDown() {
     resumedShape = nil
+    addressWords = nil
+    addressRest = nil
     releaseStartWaiters()
     stopAnticipating()
     landingTask?.cancel()
@@ -450,6 +456,7 @@ final class SearchStageView: ExpoView {
     handOffMorph()
     endTravel()
     endEmergence()
+    dropClosingAddress()
     showAnchor()
     backdrop.clear()
     pendingAnchor = nil

@@ -61,7 +61,9 @@ extension SearchStageView {
       reportLanding(false, path: "noPanel")
       return
     }
-    morph = StageMorph(card: card, fieldCenter: fieldCenter, corners: corners, of: panel, in: self, look: look, from: shownSurface)
+    let address = collapsingAddress()
+    morph = StageMorph(card: card, fieldCenter: fieldCenter, corners: corners, of: panel, in: self, look: look, from: shownSurface, afterScreenUpdates: address != nil)
+    if let address { addSubview(address) }
     move(.immediate) { [self] in
       isClosing = true
       if !keyboardUp { morph?.appear() }
@@ -93,21 +95,24 @@ extension SearchStageView {
     guard let anchor = resolveAnchor() else {
       reportLanding(false, path: anchorMissReason)
       morph.vanish()
+      fadeClosingAddress()
       hidePanelUnderMorph()
       return
     }
     reportLanding(true, path: "anchored")
     let target = convert(anchor.frame, from: nil)
     if let panel { morph.restart(fromCard: card, of: panel, in: self) }
-    let carried = face.flatMap { $0.fits(anchor) ? $0 : nil }
+    let carried = (closingAddress == nil ? face : addressRest).flatMap { $0.fits(anchor) ? $0 : nil }
     let direct = landsDirectly || StageMorph.landsOffCentre(from: morph.view.frame, to: target)
     let arrival: TimeInterval
     if abs(velocity) < Self.stillReleaseSpeed, let clock = StageKeyboardClock(layer: keyboardSentinel.layer) {
       arrival = morph.fly(to: target, style: anchor.style, tint: anchorTint, carrying: carried, timing: clock.timing, duration: clock.duration, direct: direct)
+      collapseAddress(into: anchor, timing: clock.timing, duration: clock.duration)
     } else {
       let distance = target.midY - morph.view.frame.midY
       let timing = Motion.smoothSpring.stageTimingParameters(initialVelocity: Motion.relativeVelocity(velocity, over: distance))
       arrival = morph.fly(to: target, style: anchor.style, tint: anchorTint, carrying: carried, timing: timing, duration: Motion.smoothSpring.settlingDuration, direct: direct)
+      collapseAddress(into: anchor, timing: timing, duration: Motion.smoothSpring.settlingDuration)
     }
     reportArrival(after: arrival, of: morph)
     hidePanelUnderMorph()
@@ -134,6 +139,7 @@ extension SearchStageView {
 
   func dropMorph() {
     endLead()
+    dropClosingAddress()
     cancelPendingFlight()
     morph?.remove()
     morph = nil

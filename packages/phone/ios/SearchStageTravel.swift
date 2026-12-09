@@ -9,7 +9,9 @@ extension SearchStageView {
   static let earlyLeadWait: Duration = .milliseconds(500)
   static let travelRevealShare: Double = 0.5
   static let travelLandsAt: Double = 0.85
-  static let landingFade = ArdiaDesign.MotionCurve.easeOut(duration: 0.12)
+  static let landingFadeSeconds: TimeInterval = 0.12
+  static let landingFade = ArdiaDesign.MotionCurve.easeOut(duration: landingFadeSeconds)
+  static let addressSwapAfter: TimeInterval = landingFadeSeconds + 0.034
 
   var travels: Bool {
     docked && !reduceMotion && !keyboardUp && !isCommandBar
@@ -50,7 +52,10 @@ extension SearchStageView {
     } else {
       let start = convert(anchor.frame, from: nil)
       let pieces = renderPieces(of: anchor)
-      startLead(from: start, radius: corners.anchor(height: start.height), tint: anchorTint, interactive: anchorGlass?.interactive ?? false, rest: pieces.rest, words: pieces.words)
+      addressWords = pieces.words
+      addressAnchorOrigin = start.origin
+      addressRest = pieces.words == nil ? nil : pieces.rest
+      startLead(from: start, radius: corners.anchor(height: start.height), tint: anchorTint, interactive: anchorGlass?.interactive ?? false, rest: pieces.rest?.makeView(), words: pieces.words)
     }
     glueLeadToKeyboard()
     if PhoneTestBuild.isOn { NSLog("PAGELAB time stage lead %.0f", Date().timeIntervalSince1970 * 1000) }
@@ -118,21 +123,15 @@ extension SearchStageView {
     guard let field = panelField else { return }
     lead.grow(to: field, radius: corners.field(height: field.height))
     lead.lift(to: field.midY + offset)
-    if !lead.aimed, let landing = wordsLanding(in: field) { lead.aimWords(at: landing) }
+    aimLeadWords()
   }
 
   func wordsLanding(in fieldFrame: CGRect) -> StageWordsLanding? {
-    guard let lead, let words = lead.wordsText, let glass = panelGlass, let view = stageField else { return nil }
-    let field = view.field
-    let text = field.text ?? ""
-    guard let range = text.range(of: words) else { return nil }
-    let font = field.font ?? .systemFont(ofSize: 17)
-    let prefix = (String(text[..<range.lowerBound]) as NSString).size(withAttributes: [.font: font]).width
-    let rect = field.textRect(forBounds: view.bounds)
-    let area = rect.minX.isFinite && rect.width.isFinite ? rect : view.bounds
+    guard let lead, let words = lead.wordsText, let glass = panelGlass, let view = stageField, let found = addressHost(in: view, words: words) else { return nil }
     guard view.bounds.height > 0, let panel, let fieldAt = Self.restingOrigin(of: view, in: panel), let glassAt = Self.restingOrigin(of: glass, in: panel) else { return nil }
-    let point = CGPoint(x: fieldAt.x + area.minX + prefix - glassAt.x, y: fieldAt.y + area.midY - glassAt.y)
-    return StageWordsLanding(leading: fieldFrame.minX + point.x, midY: lead.anchorMidY - fieldFrame.height / 2 + point.y, pointSize: font.pointSize)
+    let point = CGPoint(x: fieldAt.x + found.host.minX - glassAt.x, y: fieldAt.y + found.host.midY - glassAt.y)
+    let picture = addressPicture(of: view, host: found.host)
+    return StageWordsLanding(leading: fieldFrame.minX + point.x, midY: lead.anchorMidY - fieldFrame.height / 2 + point.y, pointSize: found.font.pointSize, picture: picture)
   }
 
   static func restingOrigin(of view: UIView, in ancestor: UIView) -> CGPoint? {
@@ -157,6 +156,7 @@ extension SearchStageView {
       guard let self, !Task.isCancelled, self.travelling, self.isShown, !self.isClosing, !self.keyboardUp else { return }
       self.stopAnticipating()
       self.unglueLead("fallback")
+      self.aimLeadWords(plainAllowed: true)
       self.move(.spring(Motion.smoothSpring, velocity: 0)) { self.hasLanded = true }
       let duration = Motion.smoothSpring.settlingDuration
       self.revealTravel(after: duration * Self.travelRevealShare, over: duration * Self.travelRevealShare)
@@ -200,7 +200,7 @@ extension SearchStageView {
     if field != nil, let id = revealNativeId, let reveal = Self.find(nativeId: id, in: self) {
       reveal.restartStageOpacityFade(to: 1, after: 0, from: CACurrentMediaTime(), curve: Self.landingFade)
     }
-    lead.handOff(wordsFade: Self.landingFade) { field?.releaseSelection() }
+    lead.handOff(wordsFade: Self.landingFade, after: Self.addressSwapAfter, field: field?.field) { field?.releaseSelection() }
     if PhoneTestBuild.isOn { NSLog("PAGELAB time stage landed %.0f", Date().timeIntervalSince1970 * 1000) }
   }
 

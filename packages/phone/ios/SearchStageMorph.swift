@@ -57,14 +57,14 @@ extension SearchStageView {
     return StageFace(anchor: anchor, image: image)
   }
 
-  func renderPieces(of anchor: StageAnchor) -> (rest: UIView?, words: StageWords?) {
+  func renderPieces(of anchor: StageAnchor) -> (rest: StageFace?, words: StageWords?) {
     guard let root = window, let faceView = Self.find(nativeId: faceNativeId ?? anchor.id, in: root) else { return (nil, nil) }
     var paragraphs: [UIView] = []
     Self.collectParagraphs(in: faceView, into: &paragraphs)
     let words = paragraphs.first.flatMap(renderWords(of:))
     let hidden = words == nil ? [] : paragraphs.filter { Self.text(of: $0)?.string == words?.text && !$0.layer.isHidden }
     hidden.forEach { $0.layer.isHidden = true }
-    let rest = renderFace(of: anchor)?.makeView()
+    let rest = renderFace(of: anchor)
     hidden.forEach { $0.layer.isHidden = false }
     return (rest, words)
   }
@@ -121,6 +121,7 @@ extension SearchStageView {
     if lead?.wordsText != nil { field.holdSelection() }
     field.focus()
     focusPending = false
+    aimLeadWords()
     if PhoneTestBuild.isOn { NSLog("PAGELAB time stage focused %.0f", Date().timeIntervalSince1970 * 1000) }
   }
 
@@ -203,11 +204,11 @@ final class StageMorph {
     return Self.gap(between: shown, and: destination) > Self.landedTolerance
   }
 
-  init(card: CGRect, fieldCenter: CGFloat, corners: StageCorners, of tray: UIView, in stage: UIView, look: StageMorphLook, from start: Start?) {
+  init(card: CGRect, fieldCenter: CGFloat, corners: StageCorners, of tray: UIView, in stage: UIView, look: StageMorphLook, from start: Start?, afterScreenUpdates: Bool = false) {
     self.corners = corners
     startsFromEmergence = start != nil
     let cardFrame = tray.convert(card, to: stage).offsetBy(dx: 0, dy: Self.unfinishedTravel(of: tray))
-    let snapshot = tray.resizableSnapshotView(from: card, afterScreenUpdates: false, withCapInsets: .zero)
+    let snapshot = tray.resizableSnapshotView(from: card, afterScreenUpdates: afterScreenUpdates, withCapInsets: .zero)
     view = StageMorphView(look: look, contents: snapshot, cardSize: card.size, fieldCenter: fieldCenter)
     view.shape(to: start?.frame ?? cardFrame, radius: start?.radius ?? corners.panel)
     view.isHidden = true
