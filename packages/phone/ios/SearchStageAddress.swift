@@ -22,9 +22,10 @@ final class StageAddressText: UIView {
     let format = UIGraphicsImageRendererFormat.preferred()
     format.opaque = false
     let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: 1), format: format).image { context in
-      let colors = [UIColor.clear.cgColor, UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor] as CFArray
+      let clear = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0)
+      let solid = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
       let stops: [CGFloat] = [0, featherWidth / width, (featherWidth + 1) / width, 1]
-      guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: stops) else { return }
+      guard let space = CGColorSpace(name: CGColorSpace.sRGB), let gradient = CGGradient(colorsSpace: space, colors: [clear, solid, solid, clear] as CFArray, locations: stops) else { return }
       context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: width, y: 0), options: [])
     }
     return image.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: featherWidth, bottom: 0, right: featherWidth), resizingMode: .stretch)
