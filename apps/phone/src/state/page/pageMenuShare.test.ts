@@ -161,6 +161,7 @@ function loadActions({ os, sharesWithPrint }: { os: "ios" | "android"; sharesWit
     "../sync/store": { syncData: () => ({}) },
     "../library/store": { libraryBack: () => false, useLibrary: libraryStore, closeLibrary: () => undefined },
     "../toasts/store": { showToast: () => undefined },
+    "../app/haptics": { haptic: () => undefined },
   };
 
   const source = readFileSync(ACTIONS_PATH, "utf8");
