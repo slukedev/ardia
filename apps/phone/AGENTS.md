@@ -42,6 +42,9 @@ On iPhone, missing on Android:
 | The page loading line in the address capsule is driven natively from the web view, so it starts and finishes on time while JavaScript is busy | the same line is drawn on the UI thread, but its start and finish reach it through the JS thread's page state, so under JS load they can land late |
 | The bar unfolds at the bottom of a page and folds on the first frame of a fling | Android's tracker keeps the bar folded at the end of a page and has no fling projection |
 | A page swipe that starts while the last one settles is taken, so two quick back swipes go back twice | Android's `busy` still refuses it |
+| Downloads ask first (`Download “name”?` with View or Cancel, and Download) | Android still starts a page's download straight away |
+| A certificate error offers Show Details and Visit Website, which lets that host, port and certificate through for the session | Android cancels every certificate error and shows only Try Again |
+| A long press on a link shows a live preview of the page above the menu | Android shows the menu only |
 
 On Android, missing on iPhone:
 

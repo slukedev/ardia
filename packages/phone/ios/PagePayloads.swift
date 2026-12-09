@@ -39,7 +39,11 @@ enum PagePayloads {
     if let faviconURL { state["faviconUrl"] = faviconURL }
     if let theme = ToneColor(page.themeColor) { state["themeColor"] = theme.hex }
     if let background = ToneColor(page.underPageBackgroundColor) { state["backgroundColor"] = background.hex }
-    if let failure = page.failure { state["failure"] = Self.failure(failure, reason: page.failureReason) }
+    if let failure = page.failure {
+      var payload = Self.failure(failure, reason: page.failureReason)
+      if page.canVisitDespiteCertificate { payload["canVisit"] = true }
+      state["failure"] = payload
+    }
     return state
   }
 
@@ -115,6 +119,10 @@ enum PagePayloads {
     case .location:
       payload["kind"] = "permission"
       payload["permission"] = "location"
+    case .download(let fileName, let canView):
+      payload["kind"] = "download"
+      payload["fileName"] = fileName
+      payload["canView"] = canView
     }
     return payload
   }
