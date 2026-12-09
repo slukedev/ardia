@@ -6,7 +6,8 @@ import { whileAwayForPage } from "../privacy/pageTrips";
 
 export type { ReadableContent } from "../../platform/pages";
 import { cleanLinkTitle, cleanUrl } from "@ardia/core/src/cleanUrl.ts";
-import { copyLink, openExternal, preferredLanguage, pressHaptic, shareLink, sharePageWithPrint, successHaptic } from "../../platform/system";
+import { haptic } from "../app/haptics";
+import { copyLink, openExternal, preferredLanguage, shareLink, sharePageWithPrint } from "../../platform/system";
 import { cancelSearch, closeArchive, closeTabBackToOpeningApp, deckPullCommitted, openTab, showDeck, takeSheetFromSettings, useBrowse } from "../browse/store";
 import { display } from "../search/omnibox";
 import { prepareSearch, presentSearch, searchState } from "../search/store";
@@ -333,7 +334,7 @@ export function addCurrentToHomeScreen() {
   quietly(async () => {
     const asked = await pages.addToHomeScreen(tab.id, cleanUrl(url)).catch(() => false);
     if (asked) countUsage("pages_added_to_home_screen");
-    else showToast(HOME_SCREEN_REFUSED, "warning");
+    else showToast({ title: HOME_SCREEN_REFUSED, icon: "warning", outcome: "error" });
   });
 }
 
@@ -402,6 +403,11 @@ export const openDockedSiteSettings = () => showPageMenu(true);
 export const closeMenuSubpage = () => usePageUi.setState({ menuPage: "main" });
 
 export const siteSettingsInMenu = (ui: { menuOpen: boolean; menuPage: string } = pageUi()) => ui.menuOpen && ui.menuPage === "siteSettings";
+
+export function openAllSiteSettings() {
+  closePageMenu();
+  openSettingsPage({ page: "siteSettings" });
+}
 
 export function openSiteSettingsRoute(route: SettingsRoute) {
   closePageMenu();
@@ -476,7 +482,7 @@ export function copyCurrentLink() {
   if (!tab || !isSyncableUrl(tab.url)) return;
   const link = linkToCopy(tab.url);
   quietly(() => copyLink(link.text));
-  quietly(successHaptic);
+  haptic("success");
   showTitleFeedback(link.acknowledgement);
 }
 
@@ -657,6 +663,12 @@ export const zoomOut = () => zoomed((id) => pages.zoomOut(id));
 export const zoomIn = () => zoomed((id) => pages.zoomIn(id));
 export const resetZoom = () => zoomed((id) => pages.setPageZoom(id, 1));
 
+export function zoomToStep(step: number) {
+  const levels = pageUi().zoomLevels;
+  const level = levels[Math.min(levels.length - 1, Math.max(0, Math.round(step)))];
+  if (level !== undefined) zoomed((id) => pages.setPageZoom(id, level));
+}
+
 export function setDesktopSite(on: boolean) {
   const counted = siteChangeCounter("site_settings_desktop_site_changed");
   closePageMenu();
@@ -711,7 +723,7 @@ export function pressAction(press: Press, action: PressAction) {
     case "copy": {
       const link = linkToCopy(plan.url);
       quietly(() => copyLink(link.text));
-      quietly(successHaptic);
+      haptic("success");
       showToast(link.acknowledgement, "link");
       return;
     }
@@ -772,11 +784,11 @@ function pageEvent(event: PageEngineEvent) {
       return;
     case "page.longPress":
       if (event.pageId !== selectedId()) return;
-      quietly(pressHaptic);
+      haptic("lift");
       usePageUi.setState({ press: { tabId: event.pageId, target: event.target, x: event.x, y: event.y } });
       return;
     case "page.externalAppMissing":
-      showToast(NO_APP_FOR_LINK, "warning");
+      showToast({ title: NO_APP_FOR_LINK, icon: "warning", outcome: "error" });
       return;
     case "page.summaryOpened": {
       const field = event.isPrivate ? null : pageSummaryOpenedCount(event.trigger);

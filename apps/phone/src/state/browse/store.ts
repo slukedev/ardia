@@ -123,7 +123,7 @@ export function startBrowser(beforeOpening: () => void = () => undefined, afterT
   archiveDueTabs();
   archiveTimer = setInterval(archiveDueTabs, AUTO_ARCHIVE_CHECK_MS);
   listenToPages(pageEvent);
-  onTabWritesStalled(() => showToast(tabWords.notSaved, "warning"));
+  onTabWritesStalled(() => showToast({ title: tabWords.notSaved, icon: "warning", outcome: "warning" }));
   tellStoreHealth();
   if (!SCROLL_REST_IS_REPORTED) watchFrontScroll(frontPageId, pictureScrolledOrQuietPage);
   if (!currentPreferences().hasFinishedOnboarding) showOnboarding();
@@ -131,7 +131,7 @@ export function startBrowser(beforeOpening: () => void = () => undefined, afterT
 
 function tellStoreHealth() {
   const health = browserDatabaseHealth();
-  if (health !== "durable") showToast(STORE_HEALTH_WORDS[health], "warning", TOAST_ACTION_DURATION_MS);
+  if (health !== "durable") showToast({ title: STORE_HEALTH_WORDS[health], icon: "warning", outcome: "warning", durationMs: TOAST_ACTION_DURATION_MS });
 }
 
 const LAUNCH_PRUNE_AFTER_MS = 1500;

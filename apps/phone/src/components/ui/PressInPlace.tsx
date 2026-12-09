@@ -1,7 +1,8 @@
 import { createContext, useContext, useMemo, useState, type ComponentProps, type ReactNode, type Ref } from "react";
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewInstance, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring, type SharedValue } from "react-native-reanimated";
+import { prepareHaptic, type HapticEvent } from "../../state/app/haptics";
 import { useReduceMotion } from "./contrast";
 import { pressMotion } from "./motion";
 import { type PressKind } from "./pressFeedback";
@@ -56,30 +57,60 @@ export function pressedScale(kind: Exclude<PressKind, "row"> | "glyph", held: nu
   return 1 - (1 - PRESSED_SCALE[kind]) * held;
 }
 
-export function usePressTouch(testID: string, disabled: boolean, reduceMotion = false) {
+export function releaseDelayMs(downAt: number, upAt: number): number {
+  "worklet";
+  return Math.max(0, pressMotion.shortestHoldMs - (upAt - downAt));
+}
+
+export function movedPastCancel(fromX: number, fromY: number, toX: number, toY: number): boolean {
+  "worklet";
+  return Math.hypot(toX - fromX, toY - fromY) > pressMotion.cancelDistance;
+}
+
+export function usePressTouch(testID: string, disabled: boolean, reduceMotion = false, prepares: HapticEvent | null = null) {
   const held = useSharedValue(0);
-  const touch = useMemo(
-    () =>
-      Gesture.Manual()
-        .withTestId(testID)
-        .enabled(!disabled)
-        .shouldCancelWhenOutside(true)
-        .onTouchesDown(() => {
-          held.value = reduceMotion ? 1 : withTiming(1, pressMotion.down);
-        })
-        .onTouchesUp((_event, manager) => {
-          held.value = reduceMotion ? 0 : withTiming(0, pressMotion.up);
-          manager.fail();
-        })
-        .onTouchesCancelled((_event, manager) => {
-          held.value = reduceMotion ? 0 : withTiming(0, pressMotion.up);
-          manager.fail();
-        })
-        .onFinalize(() => {
-          held.value = reduceMotion ? 0 : withTiming(0, pressMotion.up);
-        }),
-    [held, testID, disabled, reduceMotion],
-  );
+  const downAt = useSharedValue(0);
+  const pressing = useSharedValue(false);
+  const origin = useSharedValue({ x: 0, y: 0 });
+  const touch = useMemo(() => {
+    const letGo = (late: boolean) => {
+      "worklet";
+      if (!pressing.value) return;
+      pressing.value = false;
+      if (reduceMotion) {
+        held.value = 0;
+        return;
+      }
+      const wait = late ? releaseDelayMs(downAt.value, Date.now()) : 0;
+      held.value = wait > 0 ? withDelay(wait, withSpring(0, pressMotion.upSpring)) : withSpring(0, pressMotion.upSpring);
+    };
+    return Gesture.Manual()
+      .withTestId(testID)
+      .enabled(!disabled)
+      .shouldCancelWhenOutside(true)
+      .onTouchesDown((event) => {
+        if (prepares) prepareHaptic(prepares);
+        const point = event.changedTouches[0];
+        origin.value = { x: point?.absoluteX ?? 0, y: point?.absoluteY ?? 0 };
+        downAt.value = Date.now();
+        pressing.value = true;
+        held.value = reduceMotion ? 1 : withSpring(1, pressMotion.downSpring);
+      })
+      .onTouchesMove((event) => {
+        const point = event.changedTouches[0];
+        if (!point || !pressing.value) return;
+        if (movedPastCancel(origin.value.x, origin.value.y, point.absoluteX, point.absoluteY)) letGo(false);
+      })
+      .onTouchesUp((_event, manager) => {
+        letGo(true);
+        manager.fail();
+      })
+      .onTouchesCancelled((_event, manager) => {
+        letGo(false);
+        manager.fail();
+      })
+      .onFinalize(() => letGo(false));
+  }, [held, downAt, pressing, origin, testID, disabled, reduceMotion, prepares]);
   return { held, touch };
 }
 
@@ -90,7 +121,7 @@ export function PressInPlace({ label, hint, value, longPressLabel, actions, onPr
   const tracksRoundFocus = drawsRoundFocus && !disabled;
   const [keyboardFocused, setKeyboardFocused] = useState(false);
   if (keyboardFocused && !tracksRoundFocus) setKeyboardFocused(false);
-  const { held, touch } = usePressTouch(`pressInPlace:${label}`, disabled, reduceMotion);
+  const { held, touch } = usePressTouch(`pressInPlace:${label}`, disabled, reduceMotion, onLongPress ? "lift" : null);
   const dimsButton = dims === "button";
   const callerTransform = StyleSheet.flatten(style)?.transform;
   const rowLook = useAnimatedStyle(() => (dimsButton && kind === "row" ? { backgroundColor: !disabled && held.value > 0 ? rowPressed : ink.clear } : {}), [disabled, dimsButton, kind, rowPressed]);

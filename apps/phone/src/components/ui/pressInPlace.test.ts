@@ -124,7 +124,7 @@ function createHookRuntime(): HookRuntime {
 function chainableGesture(): Record<string, unknown> {
   const gesture: Record<string, unknown> = {};
   const chain = () => gesture;
-  for (const method of ["withTestId", "enabled", "shouldCancelWhenOutside", "onTouchesDown", "onTouchesUp", "onTouchesCancelled", "onFinalize", "minDuration", "maxDuration", "maxDistance", "onStart", "onBegin", "onEnd"]) {
+  for (const method of ["withTestId", "enabled", "shouldCancelWhenOutside", "onTouchesDown", "onTouchesMove", "onTouchesUp", "onTouchesCancelled", "onFinalize", "minDuration", "maxDuration", "maxDistance", "onStart", "onBegin", "onEnd"]) {
     gesture[method] = chain;
   }
   return gesture;
@@ -151,6 +151,8 @@ function createReanimatedStub() {
     useAnimatedProps: (factory: () => Record<string, unknown>) => factory(),
     useSharedValue: <T,>(initial: T) => ({ value: initial }),
     withTiming: <T,>(value: T) => value,
+    withSpring: <T,>(value: T) => value,
+    withDelay: <T,>(_delay: number, value: T) => value,
     runOnJS: <T extends (...args: never[]) => unknown>(fn: T) => fn,
   };
 }
@@ -261,7 +263,8 @@ function createPressInPlaceHarness(os: "android" | "ios", initialRowPressed = "r
     "react-native-gesture-handler": gestureHandler,
     "react-native-reanimated": reanimated,
     "./contrast": { useReduceMotion: () => false },
-    "./motion": { pressMotion: { down: { duration: 80 }, up: { duration: 150 } } },
+    "../../state/app/haptics": { prepareHaptic: () => undefined },
+    "./motion": { pressMotion: { downSpring: {}, upSpring: {}, shortestHoldMs: 90, cancelDistance: 10 } },
     "./pressFeedback": {},
     "./screenReaderActions": screenReader,
     "./theme": { useTheme: () => ({ rowPressed }) },

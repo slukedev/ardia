@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, StyleSheet, Text, View, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cameraErrorAccess, makeScanJudge, openCameraSettings, prepareCamera, type CameraAccess } from "../../state/sync/scan";
-import { haptics } from "../../state/app/haptics";
+import { haptic } from "../../state/app/haptics";
 import { MAC_HINT, SCAN_REJECTED } from "../../state/sync/syncRules";
 import { copy } from "../../lib/platformCopy";
 import { actionWords, dismissWords, syncWords } from "../../lib/sharedWords";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import Animated, { FadeIn, ReduceMotion, FadeOut } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { ActionButton, CodeCamera, controlSize, font, ink, ModalOverlay, Portal, scanInk, scanLayout, scanMotion, smoothCorners, space, Symbol, tabsMotion } from "../ui";
 import { OverlayCancelButton } from "../ui/LookViews";
@@ -42,10 +42,11 @@ export function SyncScan({ onScan, onEnterWords, onCancel, inline = false, retur
     const verdict = judge(text);
     if (verdict.kind === "accept") {
       done.current = true;
+      haptic("detent");
       const phrase = verdict.phrase;
       leave(() => onScan(phrase));
     } else if (verdict.kind === "reject") {
-      haptics.error();
+      haptic("error");
       setRejected(true);
     }
   };
@@ -71,7 +72,7 @@ export function SyncScan({ onScan, onEnterWords, onCancel, inline = false, retur
               </View>
               <FinderCorners />
               {rejected ? (
-                <Animated.Text testID="scanRejected" entering={FadeIn.duration(tabsMotion.fade)} exiting={FadeOut.duration(tabsMotion.fade)} style={[font.subheadline, styles.medium, styles.white, styles.rejected]}>
+                <Animated.Text testID="scanRejected" entering={FadeIn.duration(tabsMotion.fade).reduceMotion(ReduceMotion.Never)} exiting={FadeOut.duration(tabsMotion.fade).reduceMotion(ReduceMotion.Never)} style={[font.subheadline, styles.medium, styles.white, styles.rejected]}>
                   {SCAN_REJECTED}
                 </Animated.Text>
               ) : (
