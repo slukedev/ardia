@@ -46,8 +46,13 @@ extension SearchStageView {
     let format = UIGraphicsImageRendererFormat.preferred()
     format.opaque = false
     format.scale = window?.screen.scale ?? 3
-    let image = UIGraphicsImageRenderer(bounds: CGRect(origin: .zero, size: field.bounds.size), format: format).image { context in
-      field.layer.render(in: context.cgContext)
+    let image = UIGraphicsImageRenderer(bounds: CGRect(origin: .zero, size: field.bounds.size), format: format).image { _ in
+      field.drawHierarchy(in: CGRect(origin: .zero, size: field.bounds.size), afterScreenUpdates: true)
+    }
+    if PhoneTestBuild.isOn, let data = image.pngData() {
+      let url = FileManager.default.temporaryDirectory.appendingPathComponent("address-picture.png")
+      try? data.write(to: url)
+      NSLog("PAGELAB address picture %@ host=%@", url.path, NSCoder.string(for: host))
     }
     return StageAddressPicture(image: image, size: field.bounds.size, host: host)
   }
