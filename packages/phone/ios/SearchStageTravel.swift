@@ -52,7 +52,10 @@ extension SearchStageView {
     } else {
       let start = convert(anchor.frame, from: nil)
       let pieces = renderPieces(of: anchor)
-      startLead(from: start, radius: corners.anchor(height: start.height), tint: anchorTint, interactive: anchorGlass?.interactive ?? false, rest: pieces.rest, words: pieces.words)
+      addressWords = pieces.words
+      addressAnchorOrigin = start.origin
+      addressRest = pieces.words == nil ? nil : pieces.rest
+      startLead(from: start, radius: corners.anchor(height: start.height), tint: anchorTint, interactive: anchorGlass?.interactive ?? false, rest: pieces.rest?.makeView(), words: pieces.words)
     }
     glueLeadToKeyboard()
     if PhoneTestBuild.isOn { NSLog("PAGELAB time stage lead %.0f", Date().timeIntervalSince1970 * 1000) }
@@ -124,19 +127,11 @@ extension SearchStageView {
   }
 
   func wordsLanding(in fieldFrame: CGRect) -> StageWordsLanding? {
-    guard let lead, let words = lead.wordsText, let glass = panelGlass, let view = stageField else { return nil }
-    let field = view.field
-    let text = field.text ?? ""
-    guard let range = text.range(of: words) else { return nil }
-    let font = field.font ?? .systemFont(ofSize: 17)
-    let prefix = (String(text[..<range.lowerBound]) as NSString).size(withAttributes: [.font: font]).width
-    let rect = field.isFirstResponder ? field.editingRect(forBounds: view.bounds) : field.textRect(forBounds: view.bounds)
-    let area = rect.minX.isFinite && rect.width.isFinite ? rect : view.bounds
+    guard let lead, let words = lead.wordsText, let glass = panelGlass, let view = stageField, let found = addressHost(in: view, words: words) else { return nil }
     guard view.bounds.height > 0, let panel, let fieldAt = Self.restingOrigin(of: view, in: panel), let glassAt = Self.restingOrigin(of: glass, in: panel) else { return nil }
-    let point = CGPoint(x: fieldAt.x + area.minX + prefix - glassAt.x, y: fieldAt.y + area.midY - glassAt.y)
-    let hostWidth = (words as NSString).size(withAttributes: [.font: font]).width
-    let picture = addressPicture(of: view, host: CGRect(x: area.minX + prefix, y: area.minY, width: hostWidth, height: area.height))
-    return StageWordsLanding(leading: fieldFrame.minX + point.x, midY: lead.anchorMidY - fieldFrame.height / 2 + point.y, pointSize: font.pointSize, picture: picture)
+    let point = CGPoint(x: fieldAt.x + found.host.minX - glassAt.x, y: fieldAt.y + found.host.midY - glassAt.y)
+    let picture = addressPicture(of: view, host: found.host)
+    return StageWordsLanding(leading: fieldFrame.minX + point.x, midY: lead.anchorMidY - fieldFrame.height / 2 + point.y, pointSize: found.font.pointSize, picture: picture)
   }
 
   static func restingOrigin(of view: UIView, in ancestor: UIView) -> CGPoint? {

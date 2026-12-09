@@ -117,6 +117,13 @@ final class CompletingFieldView: ExpoView {
   }
 
   @MainActor
+  func hideCaret() {
+    caretHidden = true
+    field.tintColor = .clear
+    field.caretAtStart()
+  }
+
+  @MainActor
   private func showCaret() {
     guard caretHidden else { return }
     caretHidden = false
