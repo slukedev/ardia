@@ -5,7 +5,8 @@ import { Platform, Pressable, StyleSheet, TextInput, View, type StyleProp, type 
 import Animated, { dispatchCommand, runOnJS, useAnimatedKeyboard, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useEvent, useSharedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { floatingBarCenter } from "../../lib/deckGeometry";
-import { deckHitAccepted, openSpacesFromDeck, switchDeckIncognito } from "../../state/browse/store";
+import { deckHitAccepted, newTabFromDeckPlus, openSpacesFromDeck, switchDeckIncognito } from "../../state/browse/store";
+import { DECK_PLUS_MORPH_IDS, reportBarPill } from "../../state/search/stageBar";
 import { useSyncEnabled } from "../../state/sync/hooks";
 import { menuOpenedHaptic } from "../../state/browse/tabMenus";
 import { countUsage } from "../../state/telemetry/telemetry";
@@ -257,6 +258,8 @@ export function DeckBottomBar({ searchOpener, moreOpener, spacesOpener, shown, b
     return { transform: [{ translateY: typing.value ? -deckBarLift(centerY, deckHeight, keyboardTop.value) : 0 }] };
   }, [centerY, deckHeight]);
   const { strip } = layout;
+  const stripped = strip !== null;
+  useEffect(() => (stripped ? undefined : reportBarPill()), [stripped]);
   const span = deckBarSpan(width, layout, safeArea, chromeLayout.barSideInset);
   const rowHits = hits && !strip;
   const rowTop = centerY - controlSize.bar / 2;
@@ -316,7 +319,7 @@ export function DeckBottomBar({ searchOpener, moreOpener, spacesOpener, shown, b
     ) : null;
   const plus = (
     <DeckHitTarget control="plus" live={rowHits} originY={rowTop} style={styles.circleHit}>
-      <PlusMenuButton width={controlSize.bar} label={incognito ? actionWords.newIncognitoTab : actionWords.newTab} testID="deckBarPlus" dark={dark} incognito={incognito} place={plusPlace} drawn={strip !== null} menusShown={menusShown} onMenu={onMenu} onCloseAll={onCloseAll} {...fade} />
+      <PlusMenuButton width={controlSize.bar} label={incognito ? actionWords.newIncognitoTab : actionWords.newTab} testID="deckBarPlus" dark={dark} incognito={incognito} place={plusPlace} drawn={strip !== null} menusShown={menusShown} morphIds={strip ? undefined : DECK_PLUS_MORPH_IDS} onPlus={newTabFromDeckPlus} onMenu={onMenu} onCloseAll={onCloseAll} {...fade} />
     </DeckHitTarget>
   );
   const measure = () =>
