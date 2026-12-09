@@ -506,6 +506,7 @@ public final class WebTab: DiscardablePage, Identifiable {
     configuration.upgradeKnownHostsToHTTPS = true
     configuration.preferences.isFraudulentWebsiteWarningEnabled = true
     configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+    configuration.preferences.isElementFullscreenEnabled = true
     configuration.dataDetectorTypes = [.phoneNumber, .address, .calendarEvent, .trackingNumber, .flightNumber]
     return configuration
   }
