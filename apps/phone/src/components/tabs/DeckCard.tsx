@@ -12,7 +12,9 @@ import type { BrowserTab } from "../../state/tabs/tabModels";
 import { shownTone } from "../../lib/pageTone";
 import { snapshotPageTop } from "../../lib/shownSnapshots";
 import { accentGlowCss, barHeight, concentricRadius, elevation, FadeView, Favicon, font, iPhoneOr, iconRoles, motionReportsNearEnd, MotionView, shadowCss, smoothCorners, space, Symbol, IncognitoSpecs, TabFace, tabsInk, tabsLayout, useDesign, usePageUnderBars, useTheme, isDarkColor, type MenuItem, type MotionCurve, type SymbolName } from "../ui";
-import { MenuTrigger, nativeMenus, spaceSystemImage, type MenuHandlers } from "../ui/MenuTrigger";
+import { MenuTrigger, nativeMenu, nativeMenus, spaceSystemImage, type MenuHandlers } from "../ui/MenuTrigger";
+import { ContextMenuView, type TabDragItem } from "@ardia/phone-native";
+import { countNativeMenu } from "../../state/browse/menuCounts";
 import { hideArchiveCard } from "../../state/browse/archiveCard";
 import { OPENING_COVER_ID, useBrowse } from "../../state/browse/store";
 import { holdDestinationFace } from "../../state/browse/destination";
@@ -25,7 +27,7 @@ import { useIsPinned, useSendTargets, useSyncEnabled, useMoveSpaces } from "../.
 import { pinToMac, sendTab, type sendTargetsFor } from "../../state/sync/actions";
 import { useTabSpaces } from "../../state/tabs/hooks";
 import { moveTargets } from "../../state/tabs/spaces";
-import { moveTabToSpace } from "../../state/tabs/store";
+import { moveToSpaceWithUndo } from "./deckUndo";
 import type { SyncedProfile } from "../../state/sync/store";
 import { isLabBuild } from "../../platform/lab";
 import { launchArguments } from "../../state/app/launchFlags";
@@ -418,7 +420,6 @@ const CARD_MENU_ICONS: Record<string, { icon: SymbolName; systemImage: string }>
   [actionWords.copyLink]: { icon: iconRoles.copyLink, systemImage: "link" },
   [actionWords.share]: { icon: iconRoles.share, systemImage: "square.and.arrow.up" },
   "Pin to Mac": { icon: "star", systemImage: "star" },
-  "Pinned to Mac": { icon: "starFill", systemImage: "star.fill" },
   "Move to Space": { icon: "squareStack", systemImage: "square.stack" },
   [CLOSE_TAB]: { icon: "xmark", systemImage: "xmark" },
 };
@@ -440,25 +441,59 @@ function plainCardMenuItems(tab: BrowserTab, { devices, pinned, syncEnabled, spa
       : devices.length > 1
         ? [{ label: "Send to Device", children: devices.map((device): MenuItem => ({ label: device.name, icon: device.kind === "phone" ? "iphone" : "laptop", systemImage: deviceSystemImage(device), onPress: send(device) })) }]
         : [];
-  const pin: MenuItem[] = tab.isPrivate || !syncEnabled ? [] : pinned ? [{ label: "Pinned to Mac", disabled: true, onPress: () => undefined }] : [{ label: "Pin to Mac", onPress: () => void pinToMac(tab, () => openSettings({ page: "sync" })) }];
+  const pin: MenuItem[] = tab.isPrivate || !syncEnabled ? [] : [{ label: "Pin to Mac", checked: pinned, onPress: () => void pinToMac(tab, () => openSettings({ page: "sync" })) }];
   const others = tab.isPrivate ? [] : spaces;
-  const move: MenuItem[] = others.length ? [{ label: "Move to Space", children: others.map((space): MenuItem => ({ label: space.name, systemImage: spaceSystemImage(space.name, space.icon), onPress: () => moveTabToSpace(tab.id, space.syncId) })) }] : [];
+  const move: MenuItem[] = others.length ? [{ label: "Move to Space", children: others.map((space): MenuItem => ({ label: space.name, systemImage: spaceSystemImage(space.name, space.icon), onPress: () => moveToSpaceWithUndo(tab, space) })) }] : [];
   return [{ label: actionWords.copyLink, onPress: () => copyTabLink(tab) }, { label: actionWords.share, onPress: () => shareTab(tab) }, ...sends, ...pin, ...move, "divider", closing];
 }
 
-type CardMenuProps = { tab: BrowserTab; close: () => void; testID: string; haptic?: () => void; style?: StyleProp<ViewStyle>; children: (handlers: MenuHandlers) => ReactNode };
+export type CardDrag = { onStart: (id: string) => void; onEnd: (id: string, moved: boolean) => void };
 
-export function CardMenu({ tab, close, testID, haptic, style, children }: CardMenuProps) {
+type CardMenuProps = { tab: BrowserTab; close: () => void; testID: string; haptic?: () => void; style?: StyleProp<ViewStyle>; drag?: CardDrag; children: (handlers: MenuHandlers) => ReactNode };
+
+export const cardDragItem = (tab: BrowserTab): TabDragItem | null => (tab.isPrivate || !canShareTab(tab) ? null : { id: tab.id, url: tab.url, title: tab.title });
+
+export function CardMenu({ tab, close, testID, haptic, style, drag, children }: CardMenuProps) {
   const devices = useSendTargets(tab.id);
   const pinned = useIsPinned(tab.id);
   const syncEnabled = useSyncEnabled();
   const tabSpaces = useTabSpaces();
   const profiles = useMoveSpaces();
   const spaces = moveTargets(tabSpaces, profiles, tab);
+  const items = cardMenuItems(tab, { devices, pinned, syncEnabled, spaces, icons: true }, close);
+  if (drag && nativeMenus()) return <DraggableCardMenu testID={testID} tab={tab} items={items} drag={drag} style={style}>{children({})}</DraggableCardMenu>;
   return (
-    <MenuTrigger testID={testID} items={cardMenuItems(tab, { devices, pinned, syncEnabled, spaces, icons: true }, close)} trigger="longPress" haptic={haptic} privately={tab.isPrivate} onOpen={hideArchiveCard} style={style}>
+    <MenuTrigger testID={testID} items={items} trigger="longPress" haptic={haptic} privately={tab.isPrivate} onOpen={hideArchiveCard} style={style}>
       {children}
     </MenuTrigger>
+  );
+}
+
+function DraggableCardMenu({ testID, tab, items, drag, style, children }: { testID: string; tab: BrowserTab; items: MenuItem[]; drag: CardDrag; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const theme = useTheme();
+  const menu = nativeMenu(items);
+  const actions = useRef(menu.actions);
+  actions.current = menu.actions;
+  const privately = tab.isPrivate;
+  return (
+    <ContextMenuView
+      testID={testID}
+      style={style}
+      collapsable={false}
+      items={menu.items}
+      trigger="longPress"
+      onSelect={(id) => actions.current.get(id)?.()}
+      onOpen={() => {
+        countNativeMenu(privately);
+        hideArchiveCard();
+      }}
+      appearance={{ dark: theme.dark }}
+      dragItem={cardDragItem(tab)}
+      onDragStart={drag.onStart}
+      onDragEnd={drag.onEnd}
+    >
+      {children}
+    </ContextMenuView>
   );
 }
 

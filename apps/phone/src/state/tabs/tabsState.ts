@@ -93,7 +93,7 @@ export function withSpaces(data: TabsData, spaces: TabSpaces): TabsData {
   return reselectForSpace({ ...data, spaces });
 }
 
-export function moveToSpace(data: TabsData, id: string, space: string): TabsChange {
+export function moveToSpace(data: TabsData, id: string, space: string | null): TabsChange {
   const index = data.open.findIndex((t) => t.id === id);
   const tab = data.open[index];
   if (!tab || tab.profileSyncId === space) return unchanged(data);
@@ -101,6 +101,31 @@ export function moveToSpace(data: TabsData, id: string, space: string): TabsChan
   const open = [...data.open];
   open[index] = moved;
   return { data: reselectForSpace({ ...data, open }), put: [moved], remove: [], endedPages: [] };
+}
+
+export const gridOrder = (tabs: readonly BrowserTab[]): BrowserTab[] => [...tabs].sort((a, b) => a.position - b.position);
+
+export function moveTab(data: TabsData, id: string, before: string | null): TabsChange {
+  const privately = isPrivateTab(data, id);
+  const list = privately ? data.privates : data.open;
+  const tab = list.find((t) => t.id === id);
+  if (!tab || before === id) return unchanged(data);
+  const shownNow = gridOrder(privately ? data.privates : spaceTabs(data));
+  const shown = shownNow.filter((t) => t.id !== id);
+  const at = before === null ? shown.length : shown.findIndex((t) => t.id === before);
+  if (at < 0 || shownNow[at]?.id === id) return unchanged(data);
+  const lower = shown[at - 1];
+  const upper = shown[at];
+  const between = positionBetween(lower?.position, upper?.position);
+  const store = (next: BrowserTab[], put: BrowserTab[]): TabsChange => ({ data: privately ? { ...data, privates: next } : { ...data, open: next }, put: privately ? [] : put, remove: [], endedPages: [] });
+  if (between !== null) {
+    const moved = { ...tab, position: between };
+    return store(insertSorted(list, moved), [moved]);
+  }
+  const rest = gridOrder(list).filter((t) => t.id !== id);
+  const anchor = upper ? rest.indexOf(upper) : lower ? rest.indexOf(lower) + 1 : rest.length;
+  const fresh = renumbered([...rest.slice(0, anchor), tab, ...rest.slice(anchor)]);
+  return store(fresh, fresh);
 }
 
 export const isPrivateOnScreen = (data: Pick<TabsData, "privates">, incognito: boolean) => incognito || data.privates.length > 0;
@@ -290,7 +315,7 @@ export function reopenLastClosed(data: TabsData, now: number): { change: TabsCha
     const current = data.archive?.find((t) => t.id === closed.tab.id) ?? closed.tab;
     const clash = next.open.some((t) => t.position === closed.tab.position);
     const end = next.open.length ? next.open[next.open.length - 1]!.position + POSITION_STEP : 0;
-    const tab = { ...current, archivedAt: null, lastActive: now, position: clash ? end : closed.tab.position };
+    const tab = { ...current, archivedAt: null, lastActive: group.length > 1 ? closed.tab.lastActive : now, position: clash ? end : closed.tab.position };
     next = { ...unarchive(next, [tab]), open: insertSorted(next.open, tab) };
     reopened.push(tab);
     if (closed.wasSelected) selection = tab.id;
