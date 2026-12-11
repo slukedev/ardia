@@ -85,14 +85,16 @@ private struct SnapshotFace: View {
   let image: Image?
 
   var body: some View {
-    ZStack {
-      Color(uiColor: .systemBackground)
-      if let image {
-        image.resizable().aspectRatio(contentMode: .fill).frame(maxHeight: .infinity, alignment: .top)
-      } else {
-        Favicon(image: nil, pageURL: core.url, size: FaviconSize.placeholder)
+    Color(uiColor: .systemBackground)
+      .overlay(alignment: .top) {
+        if let image {
+          image.resizable().aspectRatio(contentMode: .fill)
+        } else {
+          Favicon(image: nil, pageURL: core.url, size: FaviconSize.placeholder)
+            .frame(maxHeight: .infinity)
+        }
       }
-    }
+      .clipped()
   }
 }
 #endif

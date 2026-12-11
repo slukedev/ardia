@@ -56,6 +56,25 @@ public final class PageContainerView: UIView {
     tab?.movedToWindow(window != nil)
   }
 
+  override public var frame: CGRect {
+    get { super.frame }
+    set { keepingTop { super.frame = newValue } }
+  }
+
+  override public var bounds: CGRect {
+    get { super.bounds }
+    set { keepingTop { super.bounds = newValue } }
+  }
+
+  private func keepingTop(_ resize: () -> Void) {
+    guard let hosted, hosted.superview === self else { return resize() }
+    let scroll = hosted.scrollView
+    let top = -hosted.obscuredContentInsets.top
+    let wasAtTop = top < 0 && scroll.contentOffset.y <= top + 0.5 && !scroll.isTracking
+    resize()
+    if wasAtTop, scroll.contentOffset.y > top { scroll.contentOffset.y = top }
+  }
+
   override public func didMoveToWindow() {
     super.didMoveToWindow()
     guard let hosted, hosted.superview === self else { return }
