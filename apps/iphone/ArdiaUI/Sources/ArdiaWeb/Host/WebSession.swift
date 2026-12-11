@@ -324,6 +324,15 @@ extension WebSession: PageCommands {
   public func zoom(_ change: PageZoomChange) { selected?.zoom(change) }
   public func setDesktopSite(_ enabled: Bool) { selected?.setDesktopSite(enabled) }
   public func print() { selected?.printPage() }
-  public func summarize() { selected?.summarize() }
+  public func summarize() {
+    guard let tab = selected else { return }
+    tab.summarize()
+    presentSummary(of: tab)
+  }
+
+  func presentSummary(of tab: WebTab) {
+    guard let model, tab.state.summary != nil, tab.id == model.selectedTab?.id else { return }
+    model.present(.summary, from: .pageMenu)
+  }
 }
 #endif

@@ -47,6 +47,7 @@ struct PageBar: View {
   @State private var pillWidth: CGFloat = 120
   @State private var labelWidth: CGFloat = 100
   @State private var labelSlot: CGFloat = 200
+  @State private var pillIndicatorWidth: CGFloat = 0
 
   private var hostSize: CGFloat { FixedFont.barHost.scaledSize(fontScale: Typography.fontScale(for: dynamicTypeSize)) }
 
@@ -149,7 +150,7 @@ struct PageBar: View {
       .accessibilityAddTraits(page.isLoading ? .updatesFrequently : [])
       .accessibilityActions { addressAccessibilityActions }
       DownloadIndicator(downloads: downloads, size: .bar, accent: Color(rgb: lineColor), visible: fold == 0 && hiddenAnchor != .address, open: actions.openDownloads)
-        .presentationSource(.downloads)
+        .presentationSource(.downloads, isActive: fold == 0)
       Button(action: actions.pageMenu) {
         Image(systemName: "ellipsis")
           .font(.system(size: 23.3 * 0.72, weight: .medium))
@@ -178,8 +179,8 @@ struct PageBar: View {
         .accessibilityHidden(fold > 0)
       pillContent
         .opacity(fold)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .allowsHitTesting(fold == 1)
+        .accessibilityHidden(fold == 0)
     }
     .frame(width: frame.width, height: height)
     .overlay(alignment: .leading) { sharedLabel }
@@ -196,13 +197,20 @@ struct PageBar: View {
     .frame(height: fold == 1 ? BarGeometry.pillHitHeight : geometry.control)
     .overlay {
       if fold == 1 {
-        Button(action: actions.expand) {
-          Color.clear.contentShape(.rect)
+        HStack(spacing: 0) {
+          Button(action: actions.expand) {
+            Color.clear.contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(String(localized: "Show Toolbar"))
+          .accessibilityValue(page.spokenAddress)
+          .accessibilityHint(String(localized: "Touch and hold for link options."))
+          if pillIndicatorWidth > 0 {
+            Color.clear
+              .frame(width: pillIndicatorWidth + BarLabel.pillLeading)
+              .allowsHitTesting(false)
+          }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(String(localized: "Show Toolbar"))
-        .accessibilityValue(page.spokenAddress)
-        .accessibilityHint(String(localized: "Touch and hold for link options."))
       }
     }
     .position(x: frame.midX, y: frame.midY)
@@ -313,6 +321,8 @@ struct PageBar: View {
     HStack(spacing: 6) {
       Color.clear.frame(width: labelWidth * BarLabel.pillScale, height: 1)
       DownloadIndicator(downloads: downloads, size: .pill, accent: Color(rgb: lineColor), visible: fold == 1 && hiddenAnchor != .address, open: actions.openDownloads)
+        .presentationSource(.downloads, isActive: fold == 1)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pillIndicatorWidth = $0 }
     }
     .padding(.horizontal, BarLabel.pillLeading)
     .frame(height: BarGeometry.pillHeight)

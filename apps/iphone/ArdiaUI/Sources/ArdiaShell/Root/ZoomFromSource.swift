@@ -2,8 +2,14 @@ import ArdiaDesign
 import SwiftUI
 
 struct ZoomFromSource: ViewModifier {
-  let source: PresentationSourceID?
   let namespace: Namespace.ID
+
+  @State private var source: PresentationSourceID?
+
+  init(source: PresentationSourceID?, namespace: Namespace.ID) {
+    self.namespace = namespace
+    _source = State(initialValue: source)
+  }
 
   func body(content: Content) -> some View {
     #if os(iOS)

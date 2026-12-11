@@ -14,19 +14,24 @@ nonisolated extension EnvironmentValues {
 }
 
 extension View {
-  public func presentationSource(_ id: PresentationSourceID) -> some View {
-    modifier(PresentationSourceModifier(id: id))
+  public func presentationSource(_ id: PresentationSourceID, isActive: Bool = true) -> some View {
+    modifier(PresentationSourceModifier(id: id, isActive: isActive))
   }
+}
+
+private struct InactivePresentationSource: Hashable {
+  let id: PresentationSourceID
 }
 
 private struct PresentationSourceModifier: ViewModifier {
   let id: PresentationSourceID
+  let isActive: Bool
 
   @Environment(\.presentationNamespace) private var namespace
 
   func body(content: Content) -> some View {
     if let namespace {
-      content.matchedTransitionSource(id: id, in: namespace)
+      content.matchedTransitionSource(id: isActive ? AnyHashable(id) : AnyHashable(InactivePresentationSource(id: id)), in: namespace)
     } else {
       content
     }

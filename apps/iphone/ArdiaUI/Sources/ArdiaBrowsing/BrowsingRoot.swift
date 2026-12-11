@@ -76,14 +76,15 @@ public struct BrowsingRoot: View {
       failed: page.failure != nil
     ).presentation
     let bottomInset = presentation == .hidden ? 0 : BarGeometry.pageBottomSlot
+    let softEdgeHidden = presentation == .hidden || page.failure != nil || !page.hasPainted || (model.shell.search != nil && !model.isSearchClosing)
     ZStack {
       Color.black
       pageStack(tab: tab, page: page, geometry: geometry, safeTop: safeTop, bottomInset: bottomInset)
       SoftEdgeFade(color: fadeColor(page))
         .frame(height: geometry.screen.height - fadeTop(geometry: geometry, presentation: presentation))
         .frame(maxHeight: .infinity, alignment: .bottom)
-        .opacity(presentation == .hidden || page.failure != nil || !page.hasPainted || (model.shell.search != nil && !model.isSearchClosing) ? 0 : 1)
-        .animation(.easeOut(duration: 0.2), value: presentation)
+        .opacity(softEdgeHidden ? 0 : 1)
+        .animation(Motion.fade, value: softEdgeHidden)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
       ScrollEdgeAnchor(scrollView: tab.webView?.scrollView)
@@ -111,30 +112,17 @@ public struct BrowsingRoot: View {
       miniPlayer(geometry: geometry, presentation: presentation)
         .animation(Motion.layout.animation(reduceMotion: reduceMotion), value: miniPlayerState(presentation: presentation))
       if let offer = page.saveOffer {
-        PasswordSaveBanner(offer: offer) { choice in
-          withAnimation(reduceMotion ? Motion.fade : Motion.depart.animation) { tab.answerSave(offer, save: choice ?? false) }
-        }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .padding(.top, safeTop + 8)
-        .transition(.opacity.combined(with: .offset(y: -18)))
-      }
-      if let summary = page.summary {
-        SummaryStage(
-          phase: summary, title: page.title, host: page.barHost, isPrivate: page.isPrivate,
-          share: { text in TextShare.present(text) },
-          close: { withAnimation(.smooth(duration: 0.45)) { tab.closeSummary() } }
-        )
-        .transition(.opacity.combined(with: .scale(scale: 0.96)))
-        .zIndex(5)
+        PasswordSaveBanner(offer: offer) { choice in tab.answerSave(offer, save: choice ?? false) }
+          .frame(maxHeight: .infinity, alignment: .top)
+          .padding(.top, safeTop + 8)
+          .transition(OverlayMotion.banner(reduceMotion: reduceMotion))
       }
     }
-    .animation(.easeOut(duration: 0.22), value: page.saveOffer)
-    .animation(.smooth(duration: 0.5), value: page.summary == nil)
     .overlay(alignment: .bottom) {
       if let offer = page.loginOffer {
         PasswordFillPill(offer: offer, fill: { tab.fill($0) }, dismiss: { tab.dismissLoginOffer() })
           .padding(.bottom, geometry.screen.height - geometry.row.minY + 10)
-          .transition(.opacity)
+          .transition(OverlayMotion.pill(reduceMotion: reduceMotion))
       }
     }
     .modifier(PageRequestPresenter(page: page))
@@ -185,6 +173,7 @@ public struct BrowsingRoot: View {
           PageFailureView(failure: failure, isRetrying: page.isRetrying, retry: { tab.reload() }, visitAnyway: { tab.visitDespiteCertificate() })
             .padding(.bottom, bottomInset)
             .background(Color(uiColor: .systemBackground))
+            .transition(.opacity.animation(Motion.fade))
         }
         Color.black.opacity(Double(progress) * PagerPhysics.outgoingDim).allowsHitTesting(false)
       }

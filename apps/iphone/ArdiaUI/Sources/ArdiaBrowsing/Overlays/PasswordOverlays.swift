@@ -101,7 +101,7 @@ struct PasswordFillPill: View {
       DragGesture()
         .onChanged { drag = $0.translation.height }
         .onEnded { value in
-          if value.translation.height > 18 || value.velocity.height > 280 { dismiss() } else { withAnimation(.easeOut(duration: 0.16)) { drag = 0 } }
+          if value.translation.height > 18 || value.velocity.height > 280 { dismiss() } else { withAnimation(Motion.handoff.animation) { drag = 0 } }
         }
     )
   }
