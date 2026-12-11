@@ -19,12 +19,14 @@ struct DeckBottomBar: View {
       HStack(spacing: gap) {
         if deck.snapshot.syncOn {
           Button {
-            app.send(.present(.spaces))
+            app.present(.spaces, from: .spaces)
           } label: {
             DeckGlassCircle(size: BarInsets.control, incognito: incognito, tint: nil) {
               Image(systemName: "laptopcomputer")
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(.primary)
+                .frame(width: BarInsets.control, height: BarInsets.control)
+                .presentationSource(.spaces)
             }
           }
           .buttonStyle(.plain)
@@ -98,18 +100,19 @@ struct DeckPlusButton: View {
       Image(systemName: "plus")
         .font(.system(size: 18, weight: .medium))
         .foregroundStyle(.primary)
-        .opacity(app.shell.search?.anchor == .deckPlus ? 0 : 1)
+        .handedOff(app.shell.search?.anchor == .deckPlus)
         .frame(width: BarInsets.control, height: BarInsets.control)
         .contentShape(.circle)
     }
     .buttonStyle(.plain)
     .materializedGlass(
-      app.shell.search?.anchor != .deckPlus,
+      true,
       GlassTokens.glass(interactive: true, tint: SpaceInk.glassTint(for: app.spaceLook, incognito: incognito), incognito: incognito),
-      in: .circle
+      in: .circle,
+      handedOff: app.shell.search?.anchor == .deckPlus
     )
     .modifier(MorphID(id: SearchAnchorID.deckPlus.rawValue, namespace: morph))
-    .searchAnchor(.deckPlus, shape: .circle, glyph: .symbol("plus"))
+    .searchAnchor(.deckPlus, shape: .circle, glyph: .symbol("plus"), tint: SpaceInk.glassTint(for: app.spaceLook, incognito: incognito))
     .contextMenu { menu }
     .roundMenuPreview()
     .accessibilityLabel("New Tab")

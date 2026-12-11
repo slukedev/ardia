@@ -13,7 +13,7 @@ nonisolated enum SearchGeometry {
   static let companionTop: CGFloat = 8
   static let rowsSide: CGFloat = 16
   static let tuckDrop: CGFloat = 36
-  static let tuckScale: CGFloat = 0.94
+  static let hostLeading: CGFloat = 13
   static let noAnchorWidthShare: CGFloat = 0.6
   static let departLift: CGFloat = 120
 
@@ -31,12 +31,19 @@ nonisolated enum SearchGeometry {
   }
 
   static func leadFrame(anchor: CGRect?, field: CGRect) -> CGRect {
-    if let anchor, anchor.width > 0, anchor.height > 0 { return anchor }
+    if let anchor, anchor.width > 0, anchor.height > 0 {
+      return anchor
+    }
     let width = field.width * noAnchorWidthShare
     return CGRect(x: field.midX - width / 2, y: field.minY + tuckDrop, width: width, height: field.height)
   }
 
-  static func travelsDirect(anchor: CGRect, field: CGRect) -> Bool {
-    abs(anchor.midX - field.midX) > 8
+  static func morphFrame(from lead: CGRect, to field: CGRect, progress: CGFloat) -> CGRect {
+    CGRect(
+      x: lead.minX + (field.minX - lead.minX) * progress,
+      y: lead.minY + (field.minY - lead.minY) * progress,
+      width: max(lead.width + (field.width - lead.width) * progress, 0),
+      height: max(lead.height + (field.height - lead.height) * progress, 0)
+    )
   }
 }
