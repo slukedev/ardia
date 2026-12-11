@@ -34,15 +34,32 @@ public final class WebTab: NSObject {
   private var pendingTransition: CoreTransition?
   private var isProvisional = false
   private var lastCommittedURL: URL?
+  private var restoring: Task<Void, Never>?
+  private var progressGate = ProgressGate()
+  private var progressFlush: Task<Void, Never>?
+  private var mediaAnchor: (report: MediaReport, at: Double)?
+  private(set) var reportedMedia: MediaReport?
 
-  init(id: String, isPrivate: Bool, url: URL?, title: String, savedState: Data?, session: WebSession) {
+  init(id: String, isPrivate: Bool, url: URL?, title: String, session: WebSession) {
     state = PageState(tabID: id, isPrivate: isPrivate, url: url, title: title)
     pendingURL = url
-    pendingState = savedState
     self.session = session
     super.init()
     mediaProxy.receive = { [weak self] message in self?.receiveMedia(message) }
     loginProxy.receive = { [weak self] message in self?.receiveLogin(message) }
+    if !isPrivate { restoreState(from: session.sessions) }
+  }
+
+  private func restoreState(from sessions: SessionStateStore) {
+    let id = id
+    restoring = Task { [weak self] in
+      let saved = await sessions.load(id)
+      guard !Task.isCancelled, let self else { return }
+      self.restoring = nil
+      guard self.webView?.url == nil else { return }
+      if let saved, self.pendingState == nil { self.pendingState = saved }
+      if self.state.isLive, let view = self.webView { self.startPending(in: view) }
+    }
   }
 
   public var id: String { state.tabID }
@@ -51,19 +68,25 @@ public final class WebTab: NSObject {
   public func makeLive() {
     lastShown = .now
     state.isLive = true
-    guard let view = ensureWebView() else { return }
+    guard let view = ensureWebView(), restoring == nil else { return }
+    guard !startPending(in: view) else { return }
+    if recovery.pageShown() == .reload { restartAfterProcessEnded(in: view) }
+  }
+
+  @discardableResult
+  private func startPending(in view: WKWebView) -> Bool {
     if let restore = pendingState {
       pendingState = nil
       pendingTransition = .restored
       view.interactionState = restore
       if view.url == nil, let pendingURL { view.load(URLRequest(url: pendingURL)) }
       pendingURL = nil
-    } else if let pendingURL {
-      self.pendingURL = nil
-      view.load(URLRequest(url: pendingURL))
-    } else if recovery.pageShown() == .reload {
-      restartAfterProcessEnded(in: view)
+      return true
     }
+    guard let pendingURL else { return false }
+    self.pendingURL = nil
+    view.load(URLRequest(url: pendingURL))
+    return true
   }
 
   public func park() {
@@ -76,7 +99,11 @@ public final class WebTab: NSObject {
     guard NavigationPolicy.isWebPage(url) else { return }
     state.failure = nil
     pendingTransition = .typed
+    restoring?.cancel()
+    restoring = nil
     if let webView {
+      pendingURL = nil
+      pendingState = nil
       webView.load(URLRequest(url: url))
     } else {
       pendingURL = url
@@ -93,6 +120,7 @@ public final class WebTab: NSObject {
       return
     }
     state.failure = nil
+    guard restoring == nil else { return }
     guard let webView else { return makeLive() }
     if webView.url == nil, let url = state.url {
       webView.load(URLRequest(url: url))
@@ -174,6 +202,8 @@ public final class WebTab: NSObject {
     state.cancelRequests()
     snapshotTask?.cancel()
     refreshTimeout?.cancel()
+    restoring?.cancel()
+    progressFlush?.cancel()
     if let webView { teardown(webView) }
   }
 
@@ -185,11 +215,17 @@ public final class WebTab: NSObject {
   func captureSnapshot() {
     guard let webView, state.hasPainted, state.failure == nil, webView.bounds.width > 0 else { return }
     let configuration = WKSnapshotConfiguration()
-    configuration.snapshotWidth = NSNumber(value: Double(min(webView.bounds.width, TabSnapshotStore.pointWidth)))
+    let scale = webView.traitCollection.displayScale > 0 ? webView.traitCollection.displayScale : 3
+    configuration.snapshotWidth = NSNumber(value: Double(min(webView.bounds.width, CGFloat(TabSnapshotStore.pixelWidth) / scale)))
     configuration.afterScreenUpdates = false
+    let id = id
+    session?.snapshots.expectCapture(for: id)
     webView.takeSnapshot(with: configuration) { [weak self] image, _ in
-      guard let self, let image else { return }
-      self.session?.snapshots.store(image, for: self.id, isPrivate: self.isPrivate)
+      guard let self, let image else {
+        self?.session?.snapshots.captureFailed(for: id)
+        return
+      }
+      self.session?.snapshots.store(image, for: id, isPrivate: self.isPrivate)
     }
   }
 
@@ -218,7 +254,8 @@ public final class WebTab: NSObject {
   private func ensureWebView() -> WKWebView? {
     if let webView { return webView }
     guard let session else { return nil }
-    let configuration = session.configuration(isPrivate: isPrivate)
+    let warm = session.takeWarmView(isPrivate: isPrivate)
+    let configuration = warm?.configuration ?? session.configuration(isPrivate: isPrivate)
     let controller = configuration.userContentController
     let world = WKContentWorld.world(name: PageScripts.mediaWorldName)
     controller.addUserScript(WKUserScript(source: PageScripts.mediaReporter, injectionTime: .atDocumentEnd, forMainFrameOnly: false, in: world))
@@ -231,7 +268,7 @@ public final class WebTab: NSObject {
       controller.add(loginProxy, contentWorld: passwords, name: PasswordScripts.handler)
     }
     session.blocker.prepare(controller, forHost: state.url?.host(), isPrivate: isPrivate)
-    let view = WKWebView(frame: .zero, configuration: configuration)
+    let view = warm ?? WKWebView(frame: .zero, configuration: configuration)
     view.navigationDelegate = self
     view.uiDelegate = self
     view.allowsBackForwardNavigationGestures = true
@@ -285,10 +322,7 @@ public final class WebTab: NSObject {
       })
     }
     watch(\.isLoading) { tab, view in tab.loadingChanged(view.isLoading) }
-    watch(\.estimatedProgress) { tab, view in
-      let progress = PageLoadingMotion.unit(view.estimatedProgress)
-      if tab.state.progress != progress { tab.state.progress = progress }
-    }
+    watch(\.estimatedProgress) { tab, view in tab.progressChanged(view.estimatedProgress) }
     watch(\.url) { tab, view in tab.urlChanged(view.url) }
     watch(\.title) { tab, view in
       let title = PageRequestCopy.clean(view.title ?? "", limit: 300)
@@ -310,6 +344,25 @@ public final class WebTab: NSObject {
     watch(\.fullscreenState) { tab, view in
       let fullscreen = view.fullscreenState != .notInFullscreen
       if tab.state.isFullscreen != fullscreen { tab.state.isFullscreen = fullscreen }
+    }
+  }
+
+  private func progressChanged(_ value: Double) {
+    switch progressGate.offer(value, at: ProcessInfo.processInfo.systemUptime) {
+    case .show(let shown):
+      progressFlush?.cancel()
+      progressFlush = nil
+      if state.progress != shown { state.progress = shown }
+    case .hold(let delay):
+      progressFlush?.cancel()
+      progressFlush = Task { [weak self] in
+        try? await Task.sleep(for: .seconds(delay))
+        guard let self, !Task.isCancelled else { return }
+        self.progressFlush = nil
+        if let shown = self.progressGate.flush(at: ProcessInfo.processInfo.systemUptime), self.state.progress != shown { self.state.progress = shown }
+      }
+    case .skip:
+      break
     }
   }
 
@@ -370,8 +423,26 @@ public final class WebTab: NSObject {
 
   private func receiveMedia(_ message: WKScriptMessage) {
     guard message.webView === webView, message.world.name == PageScripts.mediaWorldName, let report = MediaReport.parse(message.body) else { return }
-    state.media = report.state == .ended ? nil : report
-    session?.mediaChanged(self)
+    let next = report.state == .ended ? nil : report
+    reportedMedia = next
+    let now = ProcessInfo.processInfo.systemUptime
+    switch MediaReport.change(from: mediaAnchor?.report, to: next, elapsed: now - (mediaAnchor?.at ?? now)) {
+    case .none:
+      return
+    case .seek:
+      mediaAnchor = next.map { ($0, now) }
+      session?.mediaSeeked(self)
+    case .presentation:
+      mediaAnchor = next.map { ($0, now) }
+      state.media = next
+      session?.mediaChanged(self)
+    }
+  }
+
+  func resetMedia() {
+    mediaAnchor = nil
+    reportedMedia = nil
+    state.media = nil
   }
 
   @objc private func pulledToRefresh(_ control: UIRefreshControl) {
@@ -517,7 +588,7 @@ extension WebTab: WKNavigationDelegate {
     pendingTransition = nil
     recovery.pageCommitted(host: webView.url?.host())
     state.hasPainted = true
-    state.media = nil
+    resetMedia()
     state.cancelRequests()
     pageChangedForFeatures()
     expandBar()
