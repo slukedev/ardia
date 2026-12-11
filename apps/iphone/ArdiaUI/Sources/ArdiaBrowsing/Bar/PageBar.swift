@@ -43,7 +43,12 @@ struct PageBar: View {
 
   @Environment(\.searchMorphNamespace) private var morph
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @State private var pillWidth: CGFloat = 120
+  @State private var labelWidth: CGFloat = 100
+  @State private var labelSlot: CGFloat = 200
+
+  private var hostSize: CGFloat { FixedFont.barHost.scaledSize(fontScale: Typography.fontScale(for: dynamicTypeSize)) }
 
   private var fold: CGFloat { presentation == .folded ? 1 : 0 }
   private var hidden: Bool { presentation == .hidden }
@@ -53,7 +58,13 @@ struct PageBar: View {
     GlassEffectContainer(spacing: GlassTokens.barMergeSpacing) {
       ZStack {
         row
-        pill
+        if reduceMotion {
+          addressShape
+            .id(presentation == .folded)
+            .transition(.opacity)
+        } else {
+          addressShape
+        }
       }
     }
     .frame(width: geometry.screen.width, height: geometry.screen.height, alignment: .topLeading)
@@ -64,6 +75,8 @@ struct PageBar: View {
     .animation(Motion.layout.animation(reduceMotion: reduceMotion), value: presentation)
     .incognitoGlassScheme(incognito)
   }
+
+  private var anchorTint: RGBA? { incognito ? nil : tint }
 
   private var glass: Glass {
     GlassTokens.glass(interactive: true, tint: tint, incognito: incognito)
@@ -78,18 +91,11 @@ struct PageBar: View {
         .frame(width: geometry.control, height: geometry.control)
         .materializedGlass(shown, glass, in: .circle)
         .position(x: geometry.tabsButton.midX + slide, y: geometry.tabsButton.midY)
-      addressCapsule
-        .opacity(hiddenAnchor == .address ? 0 : 1)
-        .frame(width: geometry.address.width, height: geometry.control)
-        .materializedGlass(shown && hiddenAnchor != .address, glass, in: .capsule)
-        .searchAnchor(.address, shape: .capsule, glyph: .host(page.barHost))
-        .modifier(MorphID(id: .address, namespace: morph))
-        .position(x: geometry.address.midX, y: geometry.address.midY)
       plusButton
-        .opacity(hiddenAnchor == .barPlus ? 0 : 1)
+        .handedOff(hiddenAnchor == .barPlus)
         .frame(width: geometry.control, height: geometry.control)
-        .materializedGlass(shown && hiddenAnchor != .barPlus, glass, in: .circle)
-        .searchAnchor(.barPlus, shape: .circle, glyph: .symbol("plus"))
+        .materializedGlass(shown, glass, in: .circle, handedOff: hiddenAnchor == .barPlus)
+        .searchAnchor(.barPlus, shape: .circle, glyph: .symbol("plus"), tint: anchorTint)
         .modifier(MorphID(id: .barPlus, namespace: morph))
         .position(x: geometry.plusButton.midX - slide, y: geometry.plusButton.midY)
     }
@@ -109,6 +115,9 @@ struct PageBar: View {
     .roundMenuPreview()
     .contextMenu { tabsMenu }
     .accessibilityLabel(String(localized: "Tabs"))
+    .accessibilityShowsLargeContentViewer {
+      Label(String(localized: "Tabs"), systemImage: "square.on.square")
+    }
     .accessibilityValue(faces.count == 1 ? String(localized: "1 tab") : String(localized: "\(faces.count) tabs"))
     .accessibilityHint(String(localized: "Touch and hold for recent tabs."))
     .accessibilityAction(named: String(localized: "Previous Tab"), actions.previousTab)
@@ -127,19 +136,11 @@ struct PageBar: View {
   private var addressCapsule: some View {
     HStack(spacing: 0) {
       Button(action: actions.editAddress) {
-        HStack(spacing: 6) {
-          if incognito {
-            IncognitoEyes(size: IncognitoEyes.Size.bar)
-              .foregroundStyle(.secondary)
-              .frame(width: 28, height: 28)
-          }
-          leadingMark(size: FaviconSize.bar, lockSize: 14.72)
-          HostText(host: page.barHost, font: .system(size: 15))
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        }
-        .padding(.leading, 13)
-        .frame(maxWidth: .infinity, minHeight: geometry.control, alignment: .leading)
-        .contentShape(.rect)
+        Color.clear
+          .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelSlot = $0 }
+          .padding(.leading, BarLabel.barLeading)
+          .frame(maxWidth: .infinity, minHeight: geometry.control)
+          .contentShape(.rect)
       }
       .buttonStyle(.plain)
       .accessibilityLabel(String(localized: "Address"))
@@ -147,7 +148,8 @@ struct PageBar: View {
       .accessibilityHint(String(localized: "Opens search with this page’s address. Touch and hold for link options."))
       .accessibilityAddTraits(page.isLoading ? .updatesFrequently : [])
       .accessibilityActions { addressAccessibilityActions }
-      DownloadIndicator(downloads: downloads, size: .bar, accent: Color(rgb: lineColor), open: actions.openDownloads)
+      DownloadIndicator(downloads: downloads, size: .bar, accent: Color(rgb: lineColor), visible: fold == 0 && hiddenAnchor != .address, open: actions.openDownloads)
+        .presentationSource(.downloads)
       Button(action: actions.pageMenu) {
         Image(systemName: "ellipsis")
           .font(.system(size: 23.3 * 0.72, weight: .medium))
@@ -155,14 +157,55 @@ struct PageBar: View {
           .contentShape(.rect)
       }
       .buttonStyle(.ardiaGlyphOnGlass)
+      .presentationSource(.pageMenu)
       .accessibilityLabel(String(localized: "Page Menu"))
+      .accessibilityShowsLargeContentViewer {
+        Label(String(localized: "Page Menu"), systemImage: "ellipsis")
+      }
     }
-    .opacity(1 - fold)
     .foregroundStyle(.primary)
+  }
+
+  private var addressShape: some View {
+    let pillFrame = geometry.pill(width: pillWidth)
+    let frame = fold == 1 ? pillFrame : geometry.address
+    let height = fold == 1 ? BarGeometry.pillHeight : geometry.control
+    return ZStack {
+      addressCapsule
+        .frame(width: geometry.address.width, height: geometry.control)
+        .opacity(1 - fold)
+        .allowsHitTesting(fold == 0)
+        .accessibilityHidden(fold > 0)
+      pillContent
+        .opacity(fold)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+    .frame(width: frame.width, height: height)
+    .overlay(alignment: .leading) { sharedLabel }
+    .background { measuredLabel }
     .overlay(alignment: .bottom) { loadingLine }
     .clipShape(.capsule)
+    .presentationSource(.reader)
+    .handedOff(hiddenAnchor == .address)
+    .materializedGlass(true, glass, in: .capsule, handedOff: hiddenAnchor == .address)
+    .searchAnchor(.address, shape: .capsule, glyph: .host(page.barHost), tint: anchorTint)
+    .modifier(MorphID(id: .address, namespace: morph))
     .contentShape(.contextMenuPreview, Capsule())
     .contextMenu { addressMenu }
+    .frame(height: fold == 1 ? BarGeometry.pillHitHeight : geometry.control)
+    .overlay {
+      if fold == 1 {
+        Button(action: actions.expand) {
+          Color.clear.contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "Show Toolbar"))
+        .accessibilityValue(page.spokenAddress)
+        .accessibilityHint(String(localized: "Touch and hold for link options."))
+      }
+    }
+    .position(x: frame.midX, y: frame.midY)
   }
 
   @ViewBuilder
@@ -203,6 +246,9 @@ struct PageBar: View {
       Button(String(localized: "New Incognito Tab"), systemImage: "eyes") { actions.newTab(true) }
     }
     .accessibilityLabel(incognito ? String(localized: "New Incognito Tab") : String(localized: "New Tab"))
+    .accessibilityShowsLargeContentViewer {
+      Label(incognito ? String(localized: "New Incognito Tab") : String(localized: "New Tab"), systemImage: "plus")
+    }
     .accessibilityHint(String(localized: "Touch and hold for more options."))
   }
 
@@ -233,47 +279,53 @@ struct PageBar: View {
     }
   }
 
-  private var pill: some View {
-    let frame = geometry.pill(width: pillWidth)
-    let startScale = 1 / BarGeometry.foldScale
-    let scale = reduceMotion ? 1 : startScale + (1 - startScale) * fold
-    return Button(action: actions.expand) {
-      HStack(spacing: 6) {
-        if incognito {
-          IncognitoEyes(size: IncognitoEyes.Size.pill).foregroundStyle(.secondary)
-        }
-        leadingMark(size: FaviconSize.pill, lockSize: 13)
-        Text(page.barHost)
-          .font(.system(size: 13.5, weight: .medium))
-          .lineLimit(1)
-          .truncationMode(.head)
-          .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        DownloadIndicator(downloads: downloads, size: .pill, accent: Color(rgb: lineColor), open: actions.openDownloads)
+  private func addressLabel<Host: View>(@ViewBuilder host: () -> Host) -> some View {
+    HStack(spacing: 6) {
+      if incognito {
+        IncognitoEyes(size: IncognitoEyes.Size.bar)
+          .foregroundStyle(.secondary)
+          .frame(width: 28, height: 28)
       }
-      .padding(.horizontal, 12)
-      .frame(height: BarGeometry.pillHeight)
-      .fixedSize()
-      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pillWidth = $0 }
-      .frame(width: frame.width, height: BarGeometry.pillHeight)
-      .overlay(alignment: .bottom) { loadingLine }
-      .clipShape(.capsule)
-      .foregroundStyle(.primary)
-      .opacity(fold)
-      .materializedGlass(fold > 0.5, glass, in: .capsule)
-      .frame(height: BarGeometry.pillHitHeight)
-      .contentShape(.rect)
+      leadingMark(size: FaviconSize.bar, lockSize: 14.72)
+      host()
     }
-    .buttonStyle(.plain)
-    .contentShape(.contextMenuPreview, Capsule())
-    .contextMenu { addressMenu }
-    .scaleEffect(scale)
-    .position(x: frame.midX, y: frame.midY)
-    .allowsHitTesting(fold == 1)
-    .accessibilityHidden(fold < 1)
-    .accessibilityLabel(String(localized: "Show Toolbar"))
-    .accessibilityValue(page.spokenAddress)
-    .accessibilityHint(String(localized: "Touch and hold for link options."))
+    .foregroundStyle(.primary)
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
   }
+
+  private var sharedLabel: some View {
+    addressLabel { HostText(host: page.barHost, font: .system(size: hostSize)) }
+      .frame(width: fold == 1 ? labelWidth : labelSlot, alignment: .leading)
+      .scaleEffect(fold == 1 ? BarLabel.pillScale : 1, anchor: .leading)
+      .padding(.leading, fold == 1 ? BarLabel.pillLeading : BarLabel.barLeading)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+  }
+
+  private var measuredLabel: some View {
+    addressLabel { Text(page.barHost).font(.system(size: hostSize)).lineLimit(1) }
+      .fixedSize()
+      .hidden()
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWidth = $0 }
+  }
+
+  private var pillContent: some View {
+    HStack(spacing: 6) {
+      Color.clear.frame(width: labelWidth * BarLabel.pillScale, height: 1)
+      DownloadIndicator(downloads: downloads, size: .pill, accent: Color(rgb: lineColor), visible: fold == 1 && hiddenAnchor != .address, open: actions.openDownloads)
+    }
+    .padding(.horizontal, BarLabel.pillLeading)
+    .frame(height: BarGeometry.pillHeight)
+    .fixedSize()
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pillWidth = $0 }
+    .foregroundStyle(.primary)
+  }
+}
+
+private enum BarLabel {
+  static let barLeading: CGFloat = 13
+  static let pillLeading: CGFloat = 12
+  static let pillScale: CGFloat = 13.5 / 15
 }
 
 private struct MorphID: ViewModifier {

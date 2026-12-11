@@ -31,11 +31,15 @@ struct StartBar: View {
         Button(leading.title, systemImage: leading.symbol, action: actions.leading)
           .frame(width: BarInsets.control, height: BarInsets.control)
           .contentShape(.circle)
+          .presentationSource(.spaces)
+          .accessibilityShowsLargeContentViewer()
           .materializedGlass(!searching, .regular.interactive(), in: .circle)
         plus
         Button("Settings", systemImage: "gearshape", action: actions.settings)
           .frame(width: BarInsets.control, height: BarInsets.control)
           .contentShape(.circle)
+          .presentationSource(.settings)
+          .accessibilityShowsLargeContentViewer()
           .materializedGlass(!searching, .regular.interactive(), in: .circle)
       }
       .labelStyle(.iconOnly)
@@ -53,11 +57,15 @@ struct StartBar: View {
     Button(action: actions.plus) {
       Image(systemName: "plus")
         .font(.system(size: 18, weight: .medium))
+        .handedOff(hidesPlusGlass)
         .frame(width: plusWidth, height: BarInsets.control)
         .contentShape(.capsule)
     }
     .keyboardShortcut("t", modifiers: .command)
-    .materializedGlass(!searching && !hidesPlusGlass, .regular.interactive(), in: .capsule)
+    .accessibilityShowsLargeContentViewer {
+      Label(incognito ? "New Incognito Tab" : "New Tab", systemImage: "plus")
+    }
+    .materializedGlass(!searching, .regular.interactive(), in: .capsule, handedOff: hidesPlusGlass)
     .modifier(SharedMorphID(id: SearchAnchorID.startPlus.rawValue, namespace: morph))
     .searchAnchor(.startPlus, shape: .capsule, glyph: .symbol("plus"))
     .contextMenu {
