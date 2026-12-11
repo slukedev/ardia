@@ -55,6 +55,7 @@ struct ArdiaApp: App {
     model.canSearchByVoice = { VoiceAvailability.isAvailable }
     live?.start()
     model.apply(launch)
+    Task { await BrowsingLaunch.openRequestedPage(in: model, showing: launch.surface) }
     let integration = SystemIntegration.install(model: model, signer: signer, indexesSpotlight: !launch.demo) { ArdiaShortcuts.refresh() }
     if let library = live?.library {
       integration.installBookmarks { parent in

@@ -88,7 +88,9 @@ public final class AppModel {
 
   public func send(_ event: ShellEvent) {
     let wasOnboarding = shell.isOnboarding
-    shell.handle(event)
+    var next = shell
+    next.handle(event)
+    if next != shell { shell = next }
     if shell.search == nil || event.opensSearch { isSearchClosing = false }
     if event.endsPresentation, let origin = presentationOrigin, !origin.isShowing(in: shell) { presentationOrigin = nil }
     if wasOnboarding, !shell.isOnboarding, let held = heldLink {

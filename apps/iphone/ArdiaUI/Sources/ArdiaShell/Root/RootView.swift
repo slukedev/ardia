@@ -14,6 +14,7 @@ public struct RootView: View {
   @SceneStorage("ardia.shell") private var storedShell: Data?
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.deckTransition) private var deckTransition
   @State private var restored = false
   @State private var container = ContainerGeometry(screen: .zero, insets: EdgeInsets())
 
@@ -25,7 +26,6 @@ public struct RootView: View {
   public var body: some View {
     ZStack {
       surface
-        .transition(.opacity)
         .zIndex(0)
       if model.shell.search != nil {
         features.search()
@@ -40,7 +40,7 @@ public struct RootView: View {
           .zIndex(3)
       }
     }
-    .animation(Motion.fade, value: model.shell.surface)
+    .animation(isDeckMoving ? nil : Motion.fade, value: model.shell.surface)
     .animation(Motion.layout.animation(reduceMotion: reduceMotion), value: model.shell.search != nil)
     .overlayPreferenceValue(SearchAnchorPreferenceKey.self) { sources in
       GeometryReader { proxy in
@@ -98,12 +98,27 @@ public struct RootView: View {
     }
   }
 
-  @ViewBuilder
+  private var isDeckMoving: Bool {
+    guard let deckTransition else { return false }
+    return deckTransition.phase != .idle
+  }
+
   private var surface: some View {
-    switch model.shell.surface {
-    case .start: features.start()
-    case .browsing: features.browsing()
-    case .deck: features.deck()
+    let current = model.shell.surface
+    let layered = isDeckMoving && current != .start
+    return ZStack {
+      if current == .start {
+        features.start()
+          .transition(.opacity)
+      }
+      if current == .deck || layered {
+        features.deck()
+          .transition(.opacity)
+      }
+      if current == .browsing || layered {
+        features.browsing()
+          .transition(.opacity)
+      }
     }
   }
 
