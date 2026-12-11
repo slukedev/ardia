@@ -89,7 +89,11 @@ import Testing
     #expect(!PageMenuLayout.closesMenu(.togglePin))
     #expect(!PageMenuLayout.closesMenu(.setZoom(percent: 125)))
     #expect(PageMenuLayout.closesMenu(.setBlockers(false)))
-    #expect(PageMenuLayout.runsAfterDismissal(.share))
+    #expect(PageMenuLayout.runsAfterDismissal(.find))
+    #expect(PageMenuLayout.runsAfterDismissal(.editAddress))
+    #expect(!PageMenuLayout.runsAfterDismissal(.share))
+    #expect(!PageMenuLayout.runsAfterDismissal(.reader))
+    #expect(!PageMenuLayout.runsAfterDismissal(.summarize))
     #expect(!PageMenuLayout.runsAfterDismissal(.reload))
   }
 
@@ -133,7 +137,7 @@ import Testing
     let rows = PageMenuLayout.groups(for: facts { $0.shareOffersHomeScreen = false }).flatMap(\.self)
     #expect(rows.contains(.addToHomeScreen))
     #expect(!PageMenuLayout.groups(for: facts { $0.shareOffersHomeScreen = false; $0.isPrivate = true }).flatMap(\.self).contains(.addToHomeScreen))
-    #expect(PageMenuLayout.runsAfterDismissal(.addToHomeScreen))
+    #expect(!PageMenuLayout.runsAfterDismissal(.addToHomeScreen))
   }
 
   @Test func nightShadeKeepsTheMenuOpen() {
