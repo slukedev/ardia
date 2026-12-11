@@ -57,7 +57,7 @@ fn max(samples: &[Duration]) -> Duration {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "benchmark: cargo test --release -p ardia-mobile bench -- --ignored --nocapture"]
+#[ignore = "@slukedev until 2027-06-30: opt-in benchmark, cargo test --release -p ardia-mobile bench -- --ignored --nocapture"]
 async fn bench_first_keystroke_after_a_page_load() {
     let dir = tempfile::tempdir().unwrap();
     Core::open(config(dir.path(), None))
