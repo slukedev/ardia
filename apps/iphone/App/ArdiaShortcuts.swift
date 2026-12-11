@@ -26,15 +26,15 @@ nonisolated struct ArdiaShortcuts: AppShortcutsProvider {
         "Start a Voice Search with \(.applicationName)",
       ],
       shortTitle: "Voice Search",
-      systemImageName: "waveform.badge.magnifyingglass"
+      systemImageName: "mic"
     )
     AppShortcut(
       intent: OpenMacTabsIntent(),
       phrases: [
-        "Show my synced tabs in \(.applicationName)",
-        "Open my synced tabs in \(.applicationName)",
+        "Show my Mac tabs in \(.applicationName)",
+        "Open my Mac tabs in \(.applicationName)",
       ],
-      shortTitle: "Synced Tabs",
+      shortTitle: "Mac Tabs",
       systemImageName: "laptopcomputer"
     )
     AppShortcut(
