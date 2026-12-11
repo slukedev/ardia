@@ -114,7 +114,6 @@ public final class LiveServices {
     watchRecentTabs()
     web.downloads.observer = DownloadRecorder(runtime: runtime, forwardingTo: web.downloads.observer)
     web.downloads.acceptCancels(from: .shared)
-    refreshDefaultBrowserStatus()
     settings.hooks = SettingsHooks(
       refreshBlocking: { [weak web] in
         guard let web else { return }
