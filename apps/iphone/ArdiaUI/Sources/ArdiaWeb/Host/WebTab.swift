@@ -451,8 +451,8 @@ public final class WebTab: NSObject {
 
   private func receiveMedia(_ message: WKScriptMessage) {
     guard message.webView === webView, message.world.name == PageScripts.mediaWorldName, let report = MediaReport.parse(message.body) else { return }
-    let next = report.state == .ended ? nil : report
-    reportedMedia = next
+    reportedMedia = report.state == .ended ? nil : report
+    let next = MediaReport.shown(report, replacing: state.media)
     let now = ProcessInfo.processInfo.systemUptime
     switch MediaReport.change(from: mediaAnchor?.report, to: next, elapsed: now - (mediaAnchor?.at ?? now)) {
     case .none:

@@ -24,12 +24,12 @@ import Testing
     #expect(DownloadIndicatorRules.nextChange(running: [], lastFinishedAt: 9, now: 10) == 10.5)
   }
 
-  @Test func `labels floor progress to tens and count failures`() {
-    #expect(DownloadIndicatorRules.label(for: .ring(progress: 0.47), running: 2) == "Downloads, 2 in progress, 40%")
-    #expect(DownloadIndicatorRules.label(for: .ring(progress: nil), running: 1) == "Downloads, 1 in progress")
-    #expect(DownloadIndicatorRules.label(for: .warning(failures: 1), running: 0) == "1 download failed")
-    #expect(DownloadIndicatorRules.label(for: .warning(failures: 3), running: 0) == "3 downloads failed")
-    #expect(DownloadIndicatorRules.label(for: .done, running: 0) == "Download finished")
+  @Test func `spoken values floor progress to tens and count failures`() {
+    #expect(DownloadIndicatorRules.value(for: .ring(progress: 0.47), running: 2) == "2 in progress, 40%")
+    #expect(DownloadIndicatorRules.value(for: .ring(progress: nil), running: 1) == "1 in progress")
+    #expect(DownloadIndicatorRules.value(for: .warning(failures: 1), running: 0) == "1 failed")
+    #expect(DownloadIndicatorRules.value(for: .warning(failures: 3), running: 0) == "3 failed")
+    #expect(DownloadIndicatorRules.value(for: .done, running: 0) == "Finished")
   }
 
   @Test(arguments: [
@@ -54,6 +54,16 @@ import Testing
     #expect(report.duration == 200)
     #expect(report.position == 12.5)
     #expect(report.isVideo)
+  }
+
+  @Test func `a pause never brings back a closed player but play does`() throws {
+    let playing = try #require(MediaReport.parse(["state": "playing", "title": "Song"]))
+    let paused = try #require(MediaReport.parse(["state": "paused", "title": "Song"]))
+    let ended = try #require(MediaReport.parse(["state": "ended", "title": "Song"]))
+    #expect(MediaReport.shown(paused, replacing: nil) == nil)
+    #expect(MediaReport.shown(paused, replacing: playing) == paused)
+    #expect(MediaReport.shown(playing, replacing: nil) == playing)
+    #expect(MediaReport.shown(ended, replacing: playing) == nil)
   }
 
   @Test func `hostile values are rejected or clamped`() throws {
