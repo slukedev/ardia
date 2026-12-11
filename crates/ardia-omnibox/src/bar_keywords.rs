@@ -158,6 +158,7 @@ pub const BAR_KEYWORDS: &[(&str, &[&str])] = &[
     ),
 ];
 
+#[must_use]
 pub fn command_bar_keywords(id: &str) -> &'static [&'static str] {
     BAR_KEYWORDS
         .iter()
@@ -165,6 +166,7 @@ pub fn command_bar_keywords(id: &str) -> &'static [&'static str] {
         .map_or(&[], |(_, words)| words)
 }
 
+#[must_use]
 pub fn keyword_strings(id: &str) -> Vec<String> {
     command_bar_keywords(id)
         .iter()
@@ -179,10 +181,10 @@ mod tests {
     #[test]
     fn keywords_are_listed_per_action_with_an_argument_kept_apart() {
         assert_eq!(command_bar_keywords("setAppearance:dark"), &["dark mode"]);
-        assert!(command_bar_keywords("setAppearance").is_empty());
+        assert_eq!(command_bar_keywords("setAppearance"), [""; 0]);
         assert!(command_bar_keywords("togglePin").contains(&"pin tab"));
         assert!(command_bar_keywords("togglePin:row").contains(&"pinned tabs"));
-        assert!(command_bar_keywords("no-such-command").is_empty());
+        assert_eq!(command_bar_keywords("no-such-command"), [""; 0]);
     }
 
     #[test]

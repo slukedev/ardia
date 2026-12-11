@@ -33,6 +33,11 @@ const MIGRATIONS: &[&[&str]] = &[&[
     "CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) STRICT",
 ]];
 
+const COMPATIBLE: &[&str] = &[
+    "CREATE INDEX IF NOT EXISTS visits_url_visited ON visits(url, visited_ms)",
+    "DROP INDEX IF EXISTS visits_url",
+];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Migrated {
     pub from: i64,
@@ -52,6 +57,7 @@ pub fn migrate(conn: &mut Connection) -> StoreResult<Migrated> {
         });
     }
     if from == SCHEMA_VERSION {
+        compatible(conn)?;
         return Ok(Migrated { from, to: from });
     }
     if from < 0 {
@@ -72,10 +78,20 @@ pub fn migrate(conn: &mut Connection) -> StoreResult<Migrated> {
     }
     tx.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))?;
     tx.commit()?;
+    compatible(conn)?;
     Ok(Migrated {
         from,
         to: SCHEMA_VERSION,
     })
+}
+
+fn compatible(conn: &mut Connection) -> StoreResult<()> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    for statement in COMPATIBLE {
+        tx.execute_batch(statement)?;
+    }
+    tx.commit()?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -113,6 +129,71 @@ mod tests {
             })
         );
         assert_eq!(user_version(&conn).unwrap(), 99);
+    }
+
+    fn visit_indexes(conn: &Connection) -> Vec<String> {
+        let mut statement = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'visits' ORDER BY name")
+            .unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+
+    fn write_as_an_older_build(conn: &mut Connection) {
+        let tx = conn.transaction().unwrap();
+        for statement in MIGRATIONS[0] {
+            tx.execute_batch(statement).unwrap();
+        }
+        tx.execute_batch("PRAGMA user_version = 1").unwrap();
+        tx.execute(
+            "INSERT INTO visits (url, title, visited_ms, space_id, transition) VALUES (?1, 'A', 5, NULL, 'link')",
+            ["https://a.example/"],
+        )
+        .unwrap();
+        tx.commit().unwrap();
+    }
+
+    #[test]
+    fn upgrades_a_store_an_older_build_wrote_without_a_version_bump() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        write_as_an_older_build(&mut conn);
+        assert!(visit_indexes(&conn).contains(&"visits_url".to_owned()));
+        assert_eq!(migrate(&mut conn).unwrap(), Migrated { from: 1, to: 1 });
+        let indexes = visit_indexes(&conn);
+        assert!(indexes.contains(&"visits_url_visited".to_owned()));
+        assert!(!indexes.contains(&"visits_url".to_owned()));
+        assert_eq!(user_version(&conn).unwrap(), 1);
+        let count: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM visits WHERE url = 'https://a.example/'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn an_older_build_accepts_a_store_the_new_code_wrote() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn).unwrap();
+        let shipped_version = 1;
+        assert!(user_version(&conn).unwrap() <= shipped_version);
+        conn.execute(
+            "INSERT INTO visits (url, title, visited_ms, space_id, transition) VALUES (?1, 'B', 7, NULL, 'link')",
+            ["https://b.example/"],
+        )
+        .unwrap();
+        conn.execute("DELETE FROM visits WHERE url = ?1", ["https://b.example/"])
+            .unwrap();
+        let verdict: String = conn
+            .query_row("PRAGMA integrity_check", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(verdict, "ok");
+        assert_eq!(migrate(&mut conn).unwrap(), Migrated { from: 1, to: 1 });
     }
 
     #[test]
