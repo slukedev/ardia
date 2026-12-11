@@ -44,8 +44,15 @@ private struct MaterializedGlass<S: Shape>: ViewModifier {
   func body(content: Content) -> some View {
     content
       .glassEffect(isShown && !handedOff ? glass : .identity, in: shape)
-      .transaction(value: handedOff) { $0.animation = nil }
+      .transaction(value: handedOff) { [handedOff] in $0.animation = HandBack.animation(for: $0, handedOff: handedOff) }
       .animation(Motion.glassMaterialize, value: isShown)
+  }
+}
+
+nonisolated enum HandBack {
+  static func animation(for transaction: Transaction, handedOff: Bool) -> Animation? {
+    if handedOff || transaction.disablesAnimations { return nil }
+    return transaction.animation ?? Motion.fade
   }
 }
 
@@ -55,7 +62,7 @@ private struct HandedOff: ViewModifier {
   func body(content: Content) -> some View {
     content
       .opacity(handedOff ? 0 : 1)
-      .transaction(value: handedOff) { $0.animation = nil }
+      .transaction(value: handedOff) { [handedOff] in $0.animation = HandBack.animation(for: $0, handedOff: handedOff) }
   }
 }
 

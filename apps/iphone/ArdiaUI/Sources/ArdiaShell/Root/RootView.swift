@@ -13,7 +13,6 @@ public struct RootView: View {
   @Namespace private var presentationMorph
   @SceneStorage("ardia.shell") private var storedShell: Data?
   @Environment(\.scenePhase) private var scenePhase
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var restored = false
   @State private var container = ContainerGeometry(screen: .zero, insets: EdgeInsets())
 
@@ -25,9 +24,9 @@ public struct RootView: View {
   public var body: some View {
     ZStack {
       surface
-        .transition(.opacity)
+        .transition(.opacity.animation(Motion.fade))
         .zIndex(0)
-      if model.shell.search != nil {
+      if model.shell.search != nil || model.lingeringSearch != nil {
         features.search()
           .transition(.identity)
           .zIndex(1)
@@ -40,8 +39,6 @@ public struct RootView: View {
           .zIndex(3)
       }
     }
-    .animation(Motion.fade, value: model.shell.surface)
-    .animation(Motion.layout.animation(reduceMotion: reduceMotion), value: model.shell.search != nil)
     .overlayPreferenceValue(SearchAnchorPreferenceKey.self) { sources in
       GeometryReader { proxy in
         let resolved = sources.mapValues { $0.resolved(in: proxy) }

@@ -13,6 +13,10 @@ final class KeyboardRider {
   func release(animation: Animation) {
     controller?.release(animation: animation)
   }
+
+  func settle(animation: Animation) {
+    controller?.settle(animation: animation)
+  }
 }
 
 struct KeyboardRiding<Content: View>: UIViewControllerRepresentable {
@@ -51,6 +55,10 @@ final class KeyboardRidingController: UIViewController {
 
   required init?(coder: NSCoder) { nil }
 
+  override func loadView() {
+    view = PassthroughView()
+  }
+
   override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = .clear
@@ -86,6 +94,14 @@ final class KeyboardRidingController: UIViewController {
     pinned.isActive = true
   }
 
+  fileprivate func settle(animation: Animation) {
+    guard let riding, let pinned else { return }
+    riding.isActive = false
+    pinned.constant = -view.safeAreaInsets.bottom
+    pinned.isActive = true
+    UIView.animate(animation) { self.view.layoutIfNeeded() }
+  }
+
   fileprivate func release(animation: Animation) {
     guard let riding, let pinned, pinned.isActive else { return }
     pinned.isActive = false
@@ -93,11 +109,18 @@ final class KeyboardRidingController: UIViewController {
     UIView.animate(animation) { self.view.layoutIfNeeded() }
   }
 }
+final class PassthroughView: UIView {
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    let hit = super.hitTest(point, with: event)
+    return hit === self ? nil : hit
+  }
+}
 #else
 @MainActor
 final class KeyboardRider {
   func pin() {}
   func release(animation: Animation) {}
+  func settle(animation: Animation) {}
 }
 
 struct KeyboardRiding<Content: View>: View {

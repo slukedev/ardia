@@ -68,6 +68,7 @@ nonisolated public enum Motion {
   public static let fade = Animation.easeOut(duration: fadeDuration)
   public static let depart = CurveToken(0.2, 0, 0, 1, duration: 0.2)
   public static let contentHide = CurveToken(0.2, 0, 0, 1, duration: 0.36)
+  public static let contentClearDelay = 0.1
   public static let glassMaterialize = Animation.spring(duration: 0.3, bounce: 0)
 
   public static func relativeVelocity(_ velocity: Double, over distance: Double) -> Double {

@@ -31,7 +31,7 @@ public struct StartRoot: View {
           .padding(.bottom, insets.barTopFromBottom)
           .opacity(searching ? 0 : 1)
           .scaleEffect(searching && !reduceMotion ? 0.96 : 1)
-          .animation(reduceMotion ? Motion.fade : Motion.contentHide.animation, value: searching)
+          .animation(iconAnimation, value: searching)
           .allowsHitTesting(!searching)
           .accessibilityHidden(searching)
         StartBar(
@@ -60,6 +60,11 @@ public struct StartRoot: View {
         .hidden()
         .accessibilityHidden(true)
     }
+  }
+
+  private var iconAnimation: Animation {
+    if reduceMotion { return Motion.fade }
+    return searching ? Motion.contentHide.animation : Motion.contentHide.animation.delay(Motion.contentClearDelay)
   }
 
   private var hasTabs: Bool {

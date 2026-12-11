@@ -9,6 +9,7 @@ public struct VoiceSearchRoot: View {
   @Environment(AppModel.self) private var model
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var voice = VoiceSearchModel()
+  @State private var result: PendingVoiceSearch?
 
   public init() {}
 
@@ -34,7 +35,15 @@ public struct VoiceSearchRoot: View {
     }
     .environment(\.colorScheme, .dark)
     .task { await voice.start() }
-    .onDisappear { voice.cancel() }
+    .onDisappear {
+      voice.cancel()
+      guard let result else { return }
+      if model.shell.search != nil {
+        model.pendingVoiceSearch = result
+      } else {
+        model.openPage(result.url, isPrivate: result.isPrivate)
+      }
+    }
   }
 
   private var icon: some View {
@@ -121,8 +130,8 @@ public struct VoiceSearchRoot: View {
     guard !text.isEmpty else { return }
     let query = SearchQuery(core: model.core, incognito: model.isIncognito)
     guard let url = query.searchURL(for: text) else { return }
+    result = PendingVoiceSearch(url: url, isPrivate: model.isIncognito)
     model.send(.dismissCover)
-    model.openPage(url, isPrivate: model.isIncognito)
   }
 
   private func dismiss() {

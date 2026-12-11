@@ -22,6 +22,9 @@ public final class AppModel {
   public var spaceLook: SpaceLook = .defaultLook
   public var isIncognito = false
   public var isSearchClosing = false
+  public private(set) var searchGeneration = 0
+  public private(set) var lingeringSearch: SearchSession?
+  public var pendingVoiceSearch: PendingVoiceSearch?
   public var onboardingStep: Int?
   public private(set) var outboxWaiting: UInt32 = 0
   public private(set) var presentationOrigin: PresentationOrigin?
@@ -88,13 +91,26 @@ public final class AppModel {
 
   public func send(_ event: ShellEvent) {
     let wasOnboarding = shell.isOnboarding
+    let previousSearch = shell.search
     shell.handle(event)
     if shell.search == nil || event.opensSearch { isSearchClosing = false }
+    if case .openSearch(let session) = event {
+      lingeringSearch = nil
+      if previousSearch?.anchor != session.anchor || previousSearch == nil { searchGeneration += 1 }
+    }
     if event.endsPresentation, let origin = presentationOrigin, !origin.isShowing(in: shell) { presentationOrigin = nil }
     if wasOnboarding, !shell.isOnboarding, let held = heldLink {
       heldLink = nil
       perform(held)
     }
+  }
+
+  public func lingerSearch() {
+    if let search = shell.search { lingeringSearch = search }
+  }
+
+  public func endLingering(generation: Int) {
+    if generation == searchGeneration { lingeringSearch = nil }
   }
 
   public func selectTab(id: String?) {

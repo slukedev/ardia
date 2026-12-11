@@ -10,11 +10,11 @@ public struct SearchRoot: View {
   public init() {}
 
   public var body: some View {
-    if let session = model.shell.search {
+    if let session = model.shell.search ?? model.lingeringSearch {
       KeyboardRiding(
         rider: rider,
-        content: SearchStage(model: model, session: session, rider: rider)
-          .id(session.anchor?.rawValue ?? "none")
+        content: SearchStage(model: model, session: session, rider: rider, generation: model.searchGeneration)
+          .id(model.searchGeneration)
           .environment(model)
           .environment(\.haptics, model.haptics)
           .environment(\.presentationNamespace, presentationNamespace)

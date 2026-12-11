@@ -5,19 +5,14 @@ import SwiftUI
 import UIKit
 #endif
 
-enum MorphPhase: Equatable {
-  case anchored
-  case open
-  case closing
-}
-
 struct SearchStage: View {
   let model: AppModel
   let session: SearchSession
   let rider: KeyboardRider
+  let generation: Int
 
   @State private var query: SearchQuery
-  @State private var phase = MorphPhase.anchored
+  @State private var cycle = MorphCycle()
   @State private var morph: CGFloat = 0
   @State private var contentShown = false
   @State private var companionShown = false
@@ -31,15 +26,18 @@ struct SearchStage: View {
   @State private var departing = false
   @State private var selectAllToken = 0
   @State private var pendingDelete: String?
+  @State private var stageOpacity: Double = 1
+  @State private var dragThreshold = HapticThreshold()
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.colorScheme) private var scheme
 
-  init(model: AppModel, session: SearchSession, rider: KeyboardRider) {
+  init(model: AppModel, session: SearchSession, rider: KeyboardRider, generation: Int) {
     self.model = model
     self.session = session
     self.rider = rider
+    self.generation = generation
     let page = session.anchor == .address ? model.selectedTab.flatMap { tab in
       tab.hasPage ? SearchContext.CurrentPage(url: tab.url, title: tab.title, tabID: tab.id) : nil
     } : nil
@@ -50,6 +48,7 @@ struct SearchStage: View {
     ))
   }
 
+  private var phase: MorphPhase { cycle.phase }
   private var fontScale: CGFloat { Typography.fontScale(for: dynamicTypeSize) }
   private var fieldHeight: CGFloat { SearchGeometry.fieldHeight(fontScale: fontScale) }
   private var morphID: String { (session.anchor ?? .startPlus).rawValue }
@@ -87,7 +86,10 @@ struct SearchStage: View {
           .incognitoGlassScheme(incognito)
         }
       }
+      .opacity(stageOpacity)
     }
+    .allowsHitTesting(phase != .leaving)
+    .accessibilityHidden(phase == .leaving)
     .ignoresSafeArea(.container, edges: .top)
     .ignoresSafeArea(.keyboard)
     .accessibilityAddTraits(.isModal)
@@ -110,16 +112,22 @@ struct SearchStage: View {
       query.update(text)
       if query.context.currentPage != nil { selectAllToken += 1 }
     }
+    .onChange(of: model.pendingVoiceSearch) { _, pending in
+      guard let pending else { return }
+      model.pendingVoiceSearch = nil
+      apply(.open(pending.url, incognito: pending.isPrivate))
+    }
     .task { await query.start() }
   }
 
   private var backdrop: some View {
     ZStack {
-      SearchBackdrop(shown: backdropShown, incognito: incognito, reduceMotion: reduceMotion)
+      SearchBackdrop(shown: backdropShown, incognito: incognito)
         .opacity(backdropOpacity)
       Color.clear
         .contentShape(.rect)
         .onTapGesture { close(fromDrag: false) }
+        .allowsHitTesting(phase == .open)
         .accessibilityElement()
         .accessibilityLabel("Close Search")
         .accessibilityAddTraits(.isButton)
@@ -195,12 +203,19 @@ struct SearchStage: View {
     }
     .clipShape(.capsule)
     .contentShape(.capsule)
+    .overlay {
+      if phase == .closing {
+        Color.clear
+          .contentShape(.capsule)
+          .onTapGesture(perform: reopen)
+          .accessibilityHidden(true)
+      }
+    }
     .glassEffect(fieldGlass, in: .capsule)
     .background {
       Capsule()
         .fill(.thickMaterial)
         .opacity(fieldBacking && !backdropShown ? 1 : 0)
-        .animation(.easeOut(duration: BackdropTiming.duration), value: backdropShown)
     }
     .simultaneousGesture(dismissDrag(height: height))
   }
@@ -253,16 +268,23 @@ struct SearchStage: View {
     DragGesture(minimumDistance: SearchDismiss.activation, coordinateSpace: .global)
       .onChanged { value in
         guard abs(value.translation.width) < SearchDismiss.horizontalFailure || abs(value.translation.height) > abs(value.translation.width) else { return }
+        guard phase == .open else { return }
         if !pinned {
           pinned = true
           rider.pin()
+          model.haptics.begin(&dragThreshold)
         }
         drag = value.translation.height
         if drag > SearchDismiss.keyboardRelease, wantsFocus { wantsFocus = false }
+        let arms = SearchDismiss.shouldDismiss(translation: drag, velocity: value.velocity.height, height: containerHeight)
+        model.haptics.track(&dragThreshold, armed: arms)
       }
       .onEnded { value in
+        guard pinned, phase == .open else { return }
         let height = value.translation.height
-        if SearchDismiss.shouldDismiss(translation: height, velocity: value.velocity.height, height: containerHeight) {
+        let dismisses = SearchDismiss.shouldDismiss(translation: height, velocity: value.velocity.height, height: containerHeight)
+        model.haptics.end(&dragThreshold, committed: dismisses)
+        if dismisses {
           close(fromDrag: true, velocity: value.velocity.height)
         } else {
           withAnimation(Motion.handoff.animation(reduceMotion: reduceMotion)) { drag = 0 }
@@ -277,10 +299,10 @@ struct SearchStage: View {
       query.update(session.query)
       if query.context.currentPage != nil { selectAllToken += 1 }
     }
+    cycle.open()
     wantsFocus = true
-    backdropShown = true
     if reduceMotion {
-      phase = .open
+      withAnimation(Motion.fade) { backdropShown = true }
       morph = 1
       glyphShown = false
       tintShown = false
@@ -290,48 +312,74 @@ struct SearchStage: View {
       }
       return
     }
+    unfold()
+  }
+
+  private func unfold() {
     withAnimation(Motion.layout.animation) {
-      phase = .open
       morph = 1
       tintShown = false
+      drag = 0
+      backdropShown = true
     }
-    withAnimation(SearchMorph.glyphOut) { glyphShown = false }
-    withAnimation(Motion.fade) { contentShown = true }
+    withAnimation(Motion.fade) {
+      glyphShown = false
+      contentShown = true
+    }
     withAnimation(Motion.fade.delay(SearchMorph.companionDelay)) { companionShown = true }
   }
 
+  private func reopen() {
+    guard cycle.reopen() else { return }
+    model.isSearchClosing = false
+    wantsFocus = true
+    pinned = false
+    rider.release(animation: Motion.layout.animation)
+    unfold()
+  }
+
   private func close(fromDrag: Bool, velocity: CGFloat = 0) {
-    guard phase != .closing, !departing else { return }
-    query.cancel()
-    wantsFocus = false
-    backdropShown = false
-    fieldBacking = false
-    model.isSearchClosing = true
-    if fromDrag { model.haptics.play(.commit) }
     if reduceMotion {
-      withAnimation(Motion.fade) {
-        contentShown = false
-        companionShown = false
-        drag = 0
-      } completion: {
-        handBack()
-      }
+      leave()
       return
     }
+    guard let token = cycle.close() else { return }
+    query.cancel()
+    wantsFocus = false
+    fieldBacking = false
+    model.isSearchClosing = true
     withAnimation(SearchMorph.contentOut) {
       contentShown = false
       companionShown = false
     }
     withAnimation(SearchMorph.glyphIn) { glyphShown = true }
     let fold = fromDrag ? Motion.handoff.animation(velocity: velocity, over: max(SearchDismiss.foldDistance - drag, 1)) : Motion.layout.animation
-    unpin(animation: fold)
+    pinned = false
+    rider.settle(animation: fold)
     withAnimation(fold) {
-      phase = .closing
       morph = 0
       tintShown = true
       drag = 0
+      backdropShown = false
     } completion: {
+      guard cycle.land(token) else { return }
       handBack()
+    }
+  }
+
+  private func leave() {
+    guard let token = cycle.leave() else { return }
+    query.cancel()
+    wantsFocus = false
+    unpin(animation: Motion.fade)
+    model.lingerSearch()
+    withAnimation(Motion.fade) {
+      stageOpacity = 0
+      backdropShown = false
+      model.send(.closeSearch)
+    } completion: {
+      guard cycle.land(token) else { return }
+      model.endLingering(generation: generation)
     }
   }
 
@@ -363,10 +411,7 @@ struct SearchStage: View {
       copy(value)
       model.toasts.show(Toast(key: "copied", title: String(localized: "Copied \(value)"), systemImage: "equal.circle", outcome: .success))
     case .browseForMe:
-      depart {
-        model.send(.closeSearch)
-        model.send(.presentCover(.browseForMe))
-      }
+      depart { model.send(.presentCover(.browseForMe)) }
     case .fillField(let url):
       query.update(url)
       wantsFocus = true
@@ -378,15 +423,19 @@ struct SearchStage: View {
     }
   }
 
-  private func depart(then action: @escaping () -> Void) {
-    guard !departing else { return }
+  private func depart(then action: () -> Void) {
+    guard let token = cycle.leave() else { return }
     query.cancel()
     wantsFocus = false
-    backdropShown = false
+    withAnimation(reduceMotion ? Motion.fade : Motion.depart.animation) { backdropShown = false }
+    model.lingerSearch()
+    action()
+    if model.shell.search != nil { model.send(.closeSearch) }
     withAnimation(reduceMotion ? Motion.fade : Motion.depart.animation) {
       departing = true
     } completion: {
-      action()
+      guard cycle.land(token) else { return }
+      model.endLingering(generation: generation)
     }
   }
 
