@@ -75,6 +75,26 @@ import Testing
     #expect(report.duration == nil)
   }
 
+  @Test func `only a change a person can see counts, and the playhead counts only when it jumps`() throws {
+    let playing = MediaReport(state: .playing, title: "Song", artist: "A", duration: 200, position: 10, rate: 1, isVideo: false)
+    var later = playing
+    later.position = 14
+    #expect(MediaReport.change(from: playing, to: later, elapsed: 4) == .none)
+    #expect(MediaReport.change(from: playing, to: later, elapsed: 0.5) == .seek)
+    var paused = later
+    paused.state = .paused
+    #expect(MediaReport.change(from: playing, to: paused, elapsed: 4) == .presentation)
+    var stillPaused = paused
+    stillPaused.position = 14
+    #expect(MediaReport.change(from: paused, to: stillPaused, elapsed: 30) == .none)
+    var retitled = later
+    retitled.title = "Next"
+    #expect(MediaReport.change(from: playing, to: retitled, elapsed: 4) == .presentation)
+    #expect(MediaReport.change(from: nil, to: playing, elapsed: 0) == .presentation)
+    #expect(MediaReport.change(from: playing, to: nil, elapsed: 0) == .presentation)
+    #expect(MediaReport.change(from: nil, to: nil, elapsed: 0) == .none)
+  }
+
   @Test func `media commands clamp the skip length and run only in the isolated world`() {
     #expect(PageScripts.mediaCommand(.skipBack, skipSeconds: 1000).contains("- 120"))
     #expect(PageScripts.mediaCommand(.skipForward, skipSeconds: .nan).contains("+ 15"))
@@ -92,21 +112,45 @@ import Testing
     #expect(TabFileName.make(String(repeating: "a", count: 200), extension: "jpg") == nil)
   }
 
-  @Test func `session state round trips, refuses oversized blobs and prunes closed tabs`() throws {
+  @Test func `session state round trips through the disk, refuses oversized blobs and prunes closed tabs`() async throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: "ardia-web-tests-" + UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = SessionStateStore(directory: directory)
     store.save(Data([1, 2, 3]), for: "a")
     store.save(Data([4]), for: "b")
     store.save(Data([5]), for: "../c")
-    #expect(store.load("a") == Data([1, 2, 3]))
+    #expect(await store.load("a") == Data([1, 2, 3]))
     store.save(Data(count: SessionStateStore.longest + 1), for: "a")
-    #expect(store.load("a") == Data([1, 2, 3]))
+    await store.flushed()
+    let reopened = SessionStateStore(directory: directory)
+    #expect(await reopened.load("a") == Data([1, 2, 3]))
+    #expect(await reopened.load("b") == Data([4]))
     store.prune(keeping: ["a"])
-    #expect(store.load("b") == nil)
-    #expect(store.load("a") != nil)
+    await store.flushed()
+    #expect(await reopened.load("b") == nil)
+    #expect(await reopened.load("a") != nil)
     store.remove("a")
-    #expect(store.load("a") == nil)
+    #expect(await store.load("a") == nil)
+    await store.flushed()
+    #expect(await reopened.load("a") == nil)
+  }
+
+  @Test func `a burst of saves for one tab lands as the last one, and a later close wins over an earlier save`() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "ardia-web-tests-" + UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = SessionStateStore(directory: directory)
+    for step in 0..<200 {
+      store.save(Data([UInt8(step % 256), 7]), for: "a")
+      store.save(Data([UInt8(step % 256)]), for: "closed")
+      #expect(await store.load("a") == Data([UInt8(step % 256), 7]))
+    }
+    store.remove("closed")
+    await store.flushed()
+    let reopened = SessionStateStore(directory: directory)
+    #expect(await reopened.load("a") == Data([199, 7]))
+    #expect(await reopened.load("closed") == nil)
+    let files = try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))
+    #expect(files == ["a.session"])
   }
 
   @Test func `content rule list specs refuse unsafe identifiers and huge lists`() {

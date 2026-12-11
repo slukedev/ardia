@@ -32,6 +32,10 @@ public final class WebSession {
   @ObservationIgnored public var sites: SiteStore?
   @ObservationIgnored public internal(set) var neverSave = NeverSaveList()
   @ObservationIgnored private var pendingSaves: [UUID: PendingSave] = [:]
+  @ObservationIgnored public var background: any BackgroundWork = ImmediateBackgroundWork()
+  @ObservationIgnored private var keptTabIDs: Set<String>?
+  @ObservationIgnored private var warmView: WKWebView?
+  @ObservationIgnored private var warming: Task<Void, Never>?
   #if canImport(ActivityKit)
   @ObservationIgnored private let liveActivities = DownloadLiveActivities()
   #endif
@@ -77,8 +81,7 @@ public final class WebSession {
   public func tab(for core: CoreTab) -> WebTab {
     if let existing = tabs[core.id] { return existing }
     let url = NavigationPolicy.pageLink(core.url)
-    let saved = core.isPrivate ? nil : sessions.load(core.id)
-    let tab = WebTab(id: core.id, isPrivate: core.isPrivate, url: url, title: core.title, savedState: saved, session: self)
+    let tab = WebTab(id: core.id, isPrivate: core.isPrivate, url: url, title: core.title, session: self)
     tabs[core.id] = tab
     return tab
   }
@@ -98,8 +101,15 @@ public final class WebSession {
     }
     next.makeLive()
     enforceLoadedLimit()
+    prefetchNeighbours(of: core)
     revision &+= 1
     return next
+  }
+
+  private func prefetchNeighbours(of core: CoreTab) {
+    guard let tabs = model?.tabs.tabs.filter({ $0.isPrivate == core.isPrivate }), let index = tabs.firstIndex(where: { $0.id == core.id }) else { return }
+    let neighbours = [index - 1, index + 1].filter(tabs.indices.contains).map { tabs[$0].id }
+    snapshots.prefetch(neighbours)
   }
 
   public func parkLive() {
@@ -116,19 +126,47 @@ public final class WebSession {
       if liveTabID == id { liveTabID = nil }
     }
     if !snapshot.tabs.contains(where: \.isPrivate) { endPrivateSession() }
-    sessions.prune(keeping: Set(snapshot.tabs.filter { !$0.isPrivate }.map(\.id)))
+    guard snapshot.revision > 0 else { return }
+    let kept = Set(snapshot.tabs.filter { !$0.isPrivate }.map(\.id))
+    guard kept != keptTabIDs else { return }
+    keptTabIDs = kept
+    sessions.prune(keeping: kept)
+    snapshots.pruneDisk(keeping: kept)
   }
 
   public func didReceiveMemoryWarning() {
     for tab in tabs.values where tab.id != liveTabID && tab.webView != nil {
       tab.unload()
     }
+    warming?.cancel()
+    warmView = nil
     snapshots.trimMemory(keeping: Set([liveTabID].compactMap(\.self)))
   }
 
   public func sceneDidEnterBackground() {
     for tab in tabs.values { tab.saveState() }
     liveTab?.captureSnapshot()
+    let sessions = sessions
+    background.run(named: "ardia.web.sessions") { await sessions.flushed() }
+  }
+
+  public func prewarm(after delay: Duration = .milliseconds(800)) {
+    guard warming == nil, warmView == nil else { return }
+    warming = Task { [weak self] in
+      try? await Task.sleep(for: delay)
+      guard let self, !Task.isCancelled else { return }
+      self.warming = nil
+      guard self.warmView == nil, !self.tabs.values.contains(where: { $0.webView != nil }) else { return }
+      self.warmView = WKWebView(frame: .zero, configuration: self.configuration(isPrivate: false))
+    }
+  }
+
+  func takeWarmView(isPrivate: Bool) -> WKWebView? {
+    warming?.cancel()
+    warming = nil
+    guard !isPrivate, let view = warmView else { return nil }
+    warmView = nil
+    return view
   }
 
   public func setInsets(top: CGFloat, bottom: CGFloat) {
@@ -192,6 +230,10 @@ public final class WebSession {
   func mediaChanged(_ tab: WebTab) {
     mediaRevision &+= 1
     if nowPlaying == nil, tab.state.media != nil, !tab.isPrivate { nowPlaying = NowPlayingBridge(session: self) }
+    nowPlaying?.update()
+  }
+
+  func mediaSeeked(_ tab: WebTab) {
     nowPlaying?.update()
   }
 
