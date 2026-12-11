@@ -17,11 +17,13 @@ public final class LivePageMenuSource: PageMenuSource {
   @ObservationIgnored let nightShade: NightShadeController
   @ObservationIgnored private let translation: TranslationPreferences
   @ObservationIgnored private let canAddToHomeScreen: Bool
+  @ObservationIgnored private let copyLink: (URL, Bool) -> Void
   private var pinsOnTheirWay: Set<String> = []
 
   public init(
     model: AppModel, runtime: CoreRuntime, sync: SyncCoordinator, currentSpace: @escaping () -> String?, web: WebSession = .shared,
-    sites: SiteStore, nightShade: NightShadeController, translation: TranslationPreferences, canAddToHomeScreen: Bool
+    sites: SiteStore, nightShade: NightShadeController, translation: TranslationPreferences, canAddToHomeScreen: Bool,
+    copyLink: @escaping (URL, Bool) -> Void = { LinkPasteboard.copy($0, isPrivate: $1) }
   ) {
     self.model = model
     self.runtime = runtime
@@ -32,6 +34,7 @@ public final class LivePageMenuSource: PageMenuSource {
     self.nightShade = nightShade
     self.translation = translation
     self.canAddToHomeScreen = canAddToHomeScreen
+    self.copyLink = copyLink
   }
 
   private var exemptHosts: [String] {
@@ -124,8 +127,7 @@ public final class LivePageMenuSource: PageMenuSource {
       model.send(.present(.settings(page: "siteSettings")))
     case .copyLink:
       guard let tab = model.selectedTab, let url = URL(string: tab.url) else { return }
-      UIPasteboard.general.url = url
-      model.toasts.show(.copiedLink())
+      copyLink(url, tab.isPrivate)
     case .send(let deviceID):
       guard let tab = model.selectedTab, !tab.isPrivate else { return }
       let profile = currentSpace() ?? sync.view?.profiles.first(where: \.isDefault)?.syncId ?? ""

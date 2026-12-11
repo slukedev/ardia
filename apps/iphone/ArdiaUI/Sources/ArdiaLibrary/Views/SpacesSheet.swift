@@ -21,14 +21,19 @@ struct SpacesSheet: View {
       SpacesBackdrop(look: currentLook)
         .ignoresSafeArea()
     }
-    .presentationDetents([.large])
-    .presentationCornerRadius(38)
+    .presentationDetents(isCompact ? [.medium] : [.large])
     .presentationDragIndicator(.visible)
     .task {
       let next = await store.source.spaces()
       state = next
       page = page ?? next.currentId ?? next.pages.first?.id
     }
+  }
+
+  private var isCompact: Bool {
+    guard let state else { return false }
+    if case .on = state.sync { return state.pages.isEmpty }
+    return true
   }
 
   private var currentLook: SpaceLook {
@@ -58,11 +63,11 @@ struct SpacesSheet: View {
         }
       }
       Spacer()
-      Button("Done") { dismiss() }
-        .font(.body.weight(.semibold))
-        .padding(.horizontal, Spacing.page)
-        .frame(height: HitTarget.minimum)
-        .glassEffect(.regular.interactive(), in: .capsule)
+      Button("Close", systemImage: "xmark") { dismiss() }
+        .labelStyle(.iconOnly)
+        .font(.system(size: 17, weight: .medium))
+        .frame(width: HitTarget.minimum, height: HitTarget.minimum)
+        .glassEffect(.regular.interactive(), in: .circle)
         .buttonStyle(.plain)
     }
     .padding(.horizontal, Spacing.page)
@@ -76,23 +81,24 @@ struct SpacesSheet: View {
       switch state.sync {
       case .off:
         ContentUnavailableView {
-          Label("Sync with Your Mac", systemImage: "laptopcomputer.and.iphone")
+          Label("Sync With Your Mac", systemImage: "laptopcomputer.and.iphone")
         } description: {
-          Text("Turn on sync to see your Mac’s spaces, pinned tabs and open tabs here.")
+          Text("See your Mac’s Spaces, pinned tabs and open tabs.")
         } actions: {
           Button("Set Up Sync") { app.send(.present(.settings(page: "sync"))) }
             .buttonStyle(.glassProminent)
+            .controlSize(.large)
         }
       case .connecting:
         ProgressView("Connecting to your Mac…")
           .frame(maxHeight: .infinity)
       case .on:
         if state.pages.isEmpty {
-          ContentUnavailableView("No Spaces Yet", systemImage: "square.stack", description: Text("Spaces you make on your Mac show up here."))
+          ContentUnavailableView("No Spaces", systemImage: "square.stack")
         } else {
           TabView(selection: $page) {
             ForEach(state.pages) { space in
-              SpacePageView(space: space)
+              SpacePageView(space: space, reservesPageDots: state.pages.count > 1)
                 .tag(Optional(space.id))
             }
           }
@@ -121,6 +127,7 @@ struct SpacesBackdrop: View {
 
 struct SpacePageView: View {
   let space: SpacePage
+  let reservesPageDots: Bool
 
   @Environment(AppModel.self) private var app
   @Environment(LibraryStore.self) private var store
@@ -133,9 +140,8 @@ struct SpacePageView: View {
           .font(.title2.weight(.semibold))
           .accessibilityAddTraits(.isHeader)
         if space.isEmpty {
-          Text("Nothing in this space yet.")
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: 200)
+          ContentUnavailableView("Empty Space", systemImage: "square.dashed")
+            .frame(minHeight: 200)
         }
         if !space.pinned.isEmpty {
           SpacesSection(title: "Pinned", symbol: "pin") {
@@ -164,9 +170,11 @@ struct SpacePageView: View {
         }
       }
       .padding(.horizontal, Spacing.page)
-      .padding(.bottom, 56)
+      .padding(.bottom, Spacing.large)
     }
     .scrollIndicators(.hidden)
+    .scrollEdgeEffectStyle(.soft, for: .bottom)
+    .padding(.bottom, reservesPageDots ? 36 : 0)
   }
 
   private func row(_ link: SpaceLink) -> some View {
@@ -178,14 +186,8 @@ struct SpacePageView: View {
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .buttonStyle(.plain)
-    .accessibilityHint("Opens the page.")
-    .contextMenu {
-      Button("Copy Link", systemImage: "link") { LibraryPasteboard.copy(link.url, app: app) }
-      if let url = URL(string: link.url) {
-        ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
-      }
-    }
+    .buttonStyle(.ardiaRow)
+    .linkMenu(title: link.displayTitle, url: link.url, host: link.host)
   }
 }
 
