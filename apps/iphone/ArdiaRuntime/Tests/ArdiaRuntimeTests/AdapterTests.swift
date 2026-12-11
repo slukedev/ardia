@@ -238,6 +238,7 @@ struct AdapterRuleTests {
       currentSpace: { nil }, web: WebSession(), sites: sites,
       nightShade: NightShadeController(sites: sites, globalMode: { .disabled }, webViews: { [] }),
       translation: TranslationPreferences(runtime: nil, defaults: defaults),
+      canAddToHomeScreen: false,
       copyLink: { copied.append(($0, $1)) })
     for (url, isPrivate) in [("https://open.example/", false), ("https://private.example/", true)] {
       try runtime.apply(.open(url: url, isPrivate: isPrivate, fromAnotherApp: false), nowMs: Date().unixMilliseconds)
