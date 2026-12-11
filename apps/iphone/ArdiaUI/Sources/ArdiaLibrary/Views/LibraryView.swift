@@ -9,6 +9,7 @@ struct LibraryView: View {
   @State private var path = NavigationPath()
   @State private var confirmingDeleteDownloads = false
   @State private var downloadsVersion = 0
+  @State private var isEmpty = false
 
   @Environment(AppModel.self) private var app
   @Environment(LibraryStore.self) private var store
@@ -20,6 +21,7 @@ struct LibraryView: View {
   }
 
   var body: some View {
+    let empty = isEmpty && path.isEmpty
     NavigationStack(path: $path) {
       Group {
         switch section {
@@ -59,16 +61,18 @@ struct LibraryView: View {
             Label("More", systemImage: "ellipsis")
           }
         }
-        ToolbarItem(placement: .topBarTrailing) {
-          Button("Done") { dismiss() }
+        ToolbarItem(placement: .cancellationAction) {
+          Button(role: .close) { dismiss() }
         }
       }
+      .onPreferenceChange(LibraryEmptyKey.self) { isEmpty = $0 }
       .confirmationDialog("Delete All Downloads?", isPresented: $confirmingDeleteDownloads, titleVisibility: .visible) {
         Button("Delete All", role: .destructive, action: deleteAllDownloads)
       } message: {
-        Text("The files are removed from this iPhone.")
+        Text("The files are deleted from this iPhone.")
       }
     }
+    .presentationDetents(empty ? [.medium] : [.large])
   }
 
   private func deleteAllDownloads() {
@@ -84,9 +88,9 @@ struct LibraryView: View {
 extension LibrarySection {
   var title: String {
     switch self {
-    case .history: "History"
-    case .bookmarks: "Bookmarks"
-    case .downloads: "Downloads"
+    case .history: String(localized: "History")
+    case .bookmarks: String(localized: "Bookmarks")
+    case .downloads: String(localized: "Downloads")
     }
   }
 
@@ -99,36 +103,19 @@ extension LibrarySection {
   }
 }
 
+struct LibraryEmptyKey: PreferenceKey {
+  static let defaultValue = false
+
+  static func reduce(value: inout Bool, nextValue: () -> Bool) {
+    value = value || nextValue()
+  }
+}
+
 struct LibraryListStyle: ViewModifier {
   func body(content: Content) -> some View {
     content
-      .listStyle(.plain)
-      .scrollContentBackground(.hidden)
-      .contentMargins(.top, 8, for: .scrollContent)
+      .listStyle(.insetGrouped)
       .scrollDismissesKeyboard(.immediately)
-      .background(Color(.systemGroupedBackground))
-  }
-}
-
-struct LibraryRowStyle: ViewModifier {
-  func body(content: Content) -> some View {
-    content
-      .listRowBackground(Color(.secondarySystemGroupedBackground))
-      .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-      .alignmentGuide(.listRowSeparatorLeading) { _ in 32 }
-  }
-}
-
-struct LibrarySectionHeader: View {
-  let title: String
-
-  var body: some View {
-    Text(title)
-      .font(.headline)
-      .foregroundStyle(.secondary)
-      .padding(.top, 24)
-      .padding(.bottom, 8)
-      .textCase(nil)
   }
 }
 #endif
