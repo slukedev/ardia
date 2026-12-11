@@ -27,7 +27,7 @@ struct DeckBottomBar: View {
                 .foregroundStyle(.primary)
             }
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.ardiaGlyphOnGlass)
           .accessibilityLabel("Spaces")
           .accessibilityHint("Shows your Mac’s spaces.")
         } else {
@@ -88,6 +88,7 @@ struct DeckPlusButton: View {
 
   @Environment(AppModel.self) private var app
   @Environment(\.searchMorphNamespace) private var morph
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private var incognito: Bool { deck.side.isIncognito }
 
@@ -102,7 +103,7 @@ struct DeckPlusButton: View {
         .frame(width: BarInsets.control, height: BarInsets.control)
         .contentShape(.circle)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.ardiaGlyphOnGlass)
     .materializedGlass(
       app.shell.search?.anchor != .deckPlus,
       GlassTokens.glass(interactive: true, tint: SpaceInk.glassTint(for: app.spaceLook, incognito: incognito), incognito: incognito),
@@ -113,6 +114,26 @@ struct DeckPlusButton: View {
     .contextMenu { menu }
     .roundMenuPreview()
     .accessibilityLabel("New Tab")
+    .confirmationDialog(
+      deck.confirmation?.title ?? "",
+      isPresented: confirmationShown,
+      titleVisibility: .visible,
+      presenting: deck.confirmation
+    ) { confirmation in
+      Button(confirmation.button, role: .destructive) {
+        withAnimation(Motion.layout.animation(reduceMotion: reduceMotion)) { deck.confirm(confirmation) }
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: { confirmation in
+      if let message = confirmation.message { Text(message) }
+    }
+  }
+
+  private var confirmationShown: Binding<Bool> {
+    Binding(
+      get: { deck.confirmation != nil },
+      set: { if !$0 { deck.confirmation = nil } }
+    )
   }
 
   @ViewBuilder
