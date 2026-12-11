@@ -53,6 +53,12 @@ nonisolated public final class TabThumbnails: Sendable {
     cache.withLock { $0.peek(Self.key(id, version)) }
   }
 
+  public func latest(_ id: String) -> CGImage? {
+    cache.withLock { cache in
+      cache.peek(Self.freshKey(id)) ?? cache.keys.last { $0.hasPrefix(id + "|") }.flatMap { cache.peek($0) }
+    }
+  }
+
   public func forget(_ id: String) {
     provide(nil, for: id)
     cache.withLock { cache in
